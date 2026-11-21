@@ -1,0 +1,34 @@
+{
+  "benchmark": "matmul_seq",
+  "description": "Benchmark nhan ma tran tuan tu: ijk, ikj va tile",
+
+  "matrix_sizes": [64, 128, 256, 512, 1024],
+
+  "tile_sizes": [16, 32, 64, 128],
+
+  "repeats": 5,
+
+  "algorithms": [
+    {
+      "name": "ijk",
+      "description": "Vong lap i-j-k: tu nhien nhung khong toi uu cache"
+    },
+    {
+      "name": "ikj",
+      "description": "Vong lap i-k-j: cache-friendly, nhanh hon ijk"
+    },
+    {
+      "name": "tile",
+      "description": "Chia block: tan dung cache L1/L2 tot nhat",
+      "tile_size": 64
+    }
+  ],
+
+  "output": {
+    "csv_dir": "results/",
+    "filename": "matmul_seq_{size}.csv",
+    "columns": ["algorithm", "matrix_size", "tile_size", "time_ms", "gflops"]
+  },
+
+  "simd_flags": ["-O2", "-O3", "-O3 -march=native -mavx2"]
+}
