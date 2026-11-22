@@ -1,0 +1,26 @@
+{
+  "timestamp": "2026-11-22T11:21:38.877962+00:00",
+  "platform": "Windows-11-10.0.22631-SP0",
+  "cpu": "Intel64 Family 6 Model 154 Stepping 4, GenuineIntel",
+  "logical_cpus": 12,
+  "compiler": "g++ (x86_64-posix-seh-rev1, Built by MinGW-Builds project) 15.2.0\nCopyright (C) 2025 Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.\n\n",
+  "flags": "-std=c++17 -O3 -fopenmp",
+  "executable": "D:\\To\u00e1n-Tin\\tinhtoansongsong\\Parallel-Computing-Cannon-main\\build\\dot_bench.exe",
+  "config": {
+    "sizes": [
+      100000,
+      1000000,
+      10000000
+    ],
+    "threads": [
+      1,
+      2,
+      4
+    ],
+    "repeats": 5,
+    "warmups": 1,
+    "seed": 42
+  },
+  "omp_environment": {},
+  "note": "CPU only. Add physical cores and installed RAM manually before reporting."
+}

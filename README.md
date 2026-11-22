@@ -70,4 +70,41 @@ Minh thực hiện M09 sau khi các phần đã ghép. Chạy thử từ build v
 
 ## Tình trạng bộ khung
 
-Các tệp C++, Python và JSON hiện là chỗ bắt đầu cho từng đầu việc. Sau khi Giang thêm target và các bạn triển khai mã, cập nhật README này với lệnh build, chạy kiểm thử, sinh dữ liệu, chạy thí nghiệm và vẽ biểu đồ đã được nhóm chạy thử.
+Phần Giang đã triển khai: tích vô hướng tuần tự/OpenMP, bộ sinh dữ liệu theo seed,
+đo thời gian, test, runner CSV, tổng hợp thống kê và vẽ biểu đồ. Phần ma trận của
+Hoàng Anh và Minh vẫn đang là tệp rỗng; chưa đăng ký target ma trận.
+
+## Chạy phần Giang
+
+Trong PowerShell tại thư mục chứa README này, với g++ có hỗ trợ OpenMP:
+
+```powershell
+./scripts/build_giang.ps1
+./build/dot_bench.exe seq 1000000 1 42
+./build/dot_bench.exe omp 1000000 4 42
+```
+
+Hoặc dùng CMake khi đã cài (cấu hình này chưa được chạy trên máy hiện tại):
+
+```powershell
+cmake -S . -B build-cmake -DCMAKE_BUILD_TYPE=Release
+cmake --build build-cmake --config Release
+ctest --test-dir build-cmake -C Release --output-on-failure
+```
+
+Dùng Python 3.9 trở lên. Thay `python` bằng đường dẫn Python trên máy nếu cần:
+
+```powershell
+python -m pip install -r requirements.txt
+python scripts/run_benchmarks.py --exe build/dot_bench.exe --output results/dot_raw.csv
+python scripts/summarize.py results/dot_raw.csv --output results/dot_summary.csv
+python scripts/plot_timing.py results/dot_summary.csv --output results/dot_timing.png
+```
+
+Chọn tên output mới khi chạy lại để giữ số liệu cũ. Đọc [quy ước benchmark](docs/benchmark.md)
+trước khi thay đổi phạm vi đo. Bộ số liệu đã chạy thử nằm ở `results/giang_dot_*`.
+
+Bản triển khai ban đầu được làm trong ZIP; các thay đổi nay được chuyển sang clone Git trên nhánh riêng. Khi review
+thật, chuyển các tệp đã sửa vào clone và để từng thành viên commit phần mình đã
+kiểm tra, không khai lịch sử phát triển chưa tồn tại.
+
