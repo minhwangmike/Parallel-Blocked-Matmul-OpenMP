@@ -1,0 +1,30 @@
+cmake_minimum_required(VERSION 3.16)
+project(ParallelComputing LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+find_package(OpenMP REQUIRED COMPONENTS CXX)
+
+add_library(dot_product src/dot_product.cpp)
+target_include_directories(dot_product PUBLIC include)
+target_link_libraries(dot_product PUBLIC OpenMP::OpenMP_CXX)
+
+# G01: register already implemented matrix components for integration.
+add_library(matmul_seq src/matmul_seq.cpp)
+target_include_directories(matmul_seq PUBLIC include)
+add_library(matmul_omp src/matmul_omp.cpp)
+target_include_directories(matmul_omp PUBLIC include)
+target_link_libraries(matmul_omp PUBLIC matmul_seq OpenMP::OpenMP_CXX)
+add_executable(matmul_bench apps/matmul_bench.cpp)
+target_link_libraries(matmul_bench PRIVATE matmul_seq)
+
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(test_matmul_seq tests/test_matmul_seq.cpp)
+    target_link_libraries(test_matmul_seq PRIVATE matmul_seq)
+    add_test(NAME matmul_seq COMMAND test_matmul_seq)
+    add_executable(test_openmp tests/test_openmp.cpp)
+    target_link_libraries(test_openmp PRIVATE OpenMP::OpenMP_CXX)
+    add_test(NAME openmp_team COMMAND test_openmp)
+endif()
+# G04/G06/G07: add vector tests/benchmark and matrix parallel tests when ready.
