@@ -7,3 +7,11 @@
 - Phần do AI soạn: `include/matmul_omp.hpp` và `tests/test_openmp.cpp`. Thứ tự A, B, C, m, k, n và kích thước tile dựa trên giao diện tuần tự của nhóm. Hai hàm trả số luồng thực tế để phần benchmark có thể ghi vào CSV.
 - Kiểm chứng do Codex thực hiện: biên dịch bằng MinGW-w64 g++ 12.1 với C++17, `-O2 -Wall -Wextra -Werror -fopenmp`. Runtime mặc định của máy gặp lỗi heap khi vào vùng song song. Với `libgomp-1.dll` từ gói MSYS2 `mingw-w64-x86_64-libgomp-16.2.0-7` đặt cạnh tệp chạy, số luồng yêu cầu/thực tế lần lượt là 1/1, 2/2 và 4/4.
 - Rà soát mã: chỉ luồng chính của nhóm ghi biến đếm, sau đó chương trình đọc biến khi cả nhóm đã thoát vùng song song. Bài thử không cấp phát bộ nhớ thủ công và chưa thực hiện phép nhân ma trận. Thành viên phụ trách sẽ ghi nhận việc tự chạy và rà soát sau khi thực hiện.
+
+## 07/12/2026 — M02 và M03, nhân ma trận OpenMP
+
+- Công cụ: OpenAI Codex. Yêu cầu chính: “Tiếp tục làm M02, M03 nhé”.
+- Phần do AI viết: hai hàm trong `src/matmul_omp.cpp`. M02 phân phối các dải hàng của C. M03 phân phối từng cặp chỉ số tile hàng và cột bằng `collapse(2)`. Cả hai dùng `schedule(static)` và hàm `matmul_tile_block` có sẵn trong dự án.
+- Rà soát: một luồng khởi tạo và ghi mỗi tile C qua toàn bộ chiều k. A và B chỉ được đọc. Luồng chính ghi số luồng thực tế một lần, hàm trả kết quả sau khi kết thúc vùng song song. Hai hàm không cấp phát bộ nhớ thủ công.
+- Kiểm chứng do Codex thực hiện bằng chương trình kiểm tra tạm: dùng 5 ca mẫu của nhóm và 6 ca tạo thêm có kích thước chữ nhật, lẻ hoặc chiều bằng 0. Đối chiếu từng phần tử với đáp án mẫu hoặc `matmul_ijk`, kiểm tra ghi đè C và giá trị canh biên. Mỗi lượt chạy đạt 330/330 tổ hợp (2 thuật toán, 11 ca, 5 kích thước tile, 3 mức yêu cầu luồng) và xử lý đúng 6 trường hợp tham số không hợp lệ. Lặp lại toàn bộ với `OMP_THREAD_LIMIT=2` cho cùng kết quả, bao gồm kiểm tra số luồng thực tế.
+- Môi trường kiểm tra: Windows, MinGW-w64 g++ 12.1, C++17, `-O2 -Wall -Wextra -Werror -fopenmp`. Đặt thư mục bin của MinGW đầu PATH cho tiến trình chạy và đặt DLL libgomp MSYS2 16.2.0-7 đã dùng ở M01 cạnh tệp thực thi. Đây là kiểm tra tính đúng, chưa đo hiệu năng.
