@@ -1,3 +1,16 @@
+#include "bench_config.hpp"
+#include "bench_time.hpp"
+#include "input_generator.hpp"
+#include "matmul_omp.hpp"
+#include <algorithm>
+#include <charconv>
+#include <cmath>
+#include <iomanip>
+#include <iostream>
+#include <limits>
+#include <omp.h>
+#include <set>
+#include <string_view>
 #include <cstdio>
 #include <cstdlib>
 #include <vector>
@@ -19,7 +32,7 @@ double measure_ms(
     return std::chrono::duration<double, std::milli>(t1 - t0).count() / repeats;
 }
 
-int main(int argc, char* argv[]) {
+int legacy_benchmark(int argc, char* argv[]) {
     std::size_t N       = (argc > 1) ? (std::size_t)std::atoi(argv[1]) : 256;
     std::size_t TILE    = (argc > 2) ? (std::size_t)std::atoi(argv[2]) : 64;
     int         REPEATS = (argc > 3) ? std::atoi(argv[3])              : 5;
@@ -51,4 +64,104 @@ int main(int argc, char* argv[]) {
 
     printf("\n=== Hoan tat ===\n");
     return 0;
+}
+
+template<class T>
+T parse_number(std::string_view text) {
+    T value{};
+    auto result = std::from_chars(text.data(), text.data() + text.size(), value);
+    if (result.ec != std::errc{} || result.ptr != text.data() + text.size() || value < 0) {
+        throw std::invalid_argument("Invalid number: " + std::string(text));
+    }
+    return value;
+}
+
+int main(int argc, char** argv) {
+    if (argc == 1 || argv[1][0] != '-') return legacy_benchmark(argc, argv);
+    if (argc == 2 && std::string_view(argv[1]) == "--help") {
+        std::cout << "matmul_bench --algorithm ijk|ikj|blocked|rows|tiles --m M --k K --n N "
+                     "[--block B] [--threads P] [--seed S] [--repeat ID] [--simd default]\n"
+                     "matmul_bench [N [TILE [REPEATS]]]\n";
+        return 0;
+    }
+    try {
+        parallel::BenchConfig cfg;
+        cfg.problem = "matmul";
+        cfg.algorithm = "ijk";
+        cfg.m = cfg.k = cfg.n = 256;
+        std::uint64_t repeat = 1;
+        std::set<std::string_view> seen;
+        for (int i = 1; i < argc; i += 2) {
+            std::string_view key = argv[i];
+            if (i + 1 >= argc || !seen.insert(key).second) {
+                throw std::invalid_argument("Missing value or duplicate option: " + std::string(key));
+            }
+            std::string_view value = argv[i + 1];
+            if (key == "--algorithm") cfg.algorithm = value;
+            else if (key == "--m") cfg.m = parse_number<std::size_t>(value);
+            else if (key == "--k") cfg.k = parse_number<std::size_t>(value);
+            else if (key == "--n") cfg.n = parse_number<std::size_t>(value);
+            else if (key == "--block") cfg.block = parse_number<std::size_t>(value);
+            else if (key == "--threads") cfg.requested_threads = parse_number<int>(value);
+            else if (key == "--repeat") repeat = parse_number<std::uint64_t>(value);
+            else if (key == "--seed") cfg.seed = parse_number<std::uint64_t>(value);
+            else if (key == "--simd") cfg.simd = value;
+            else throw std::invalid_argument("Unknown option: " + std::string(key));
+        }
+        parallel::validate_config(cfg);
+        if (cfg.simd != "default") throw std::invalid_argument("This build uses default SIMD settings");
+        if ((cfg.algorithm == "ijk" || cfg.algorithm == "ikj") && cfg.block != 0) {
+            throw std::invalid_argument("ijk and ikj require block=0");
+        }
+        if (!repeat || !cfg.m || !cfg.k || !cfg.n) {
+            throw std::invalid_argument("Matrix dimensions and repeat ID must be positive");
+        }
+        if (cfg.m > std::vector<double>().max_size() / cfg.n) {
+            throw std::length_error("Output matrix too large");
+        }
+        omp_set_dynamic(0);
+        const parallel::Timer total_timer;
+        const parallel::Timer init_timer;
+        auto A = parallel::generate_matrix(cfg.m, cfg.k, cfg.seed);
+        auto B = parallel::generate_matrix(cfg.k, cfg.n, cfg.seed + 1);
+        std::vector<double> C(cfg.m * cfg.n);
+        const double init_s = init_timer.seconds();
+        int actual = 1;
+        const parallel::Timer compute_timer;
+        if (cfg.algorithm == "rows" || cfg.algorithm == "tiles") {
+            auto multiply = cfg.algorithm == "rows" ? matmul_rows : matmul_tiles;
+            actual = multiply(A.data(), B.data(), C.data(), cfg.m, cfg.k, cfg.n, cfg.block, cfg.requested_threads);
+        } else if (cfg.algorithm == "blocked") {
+            matmul_tile(A.data(), B.data(), C.data(), cfg.m, cfg.k, cfg.n, cfg.block);
+        } else {
+            auto multiply = cfg.algorithm == "ijk" ? matmul_ijk : matmul_ikj;
+            multiply(A.data(), B.data(), C.data(), cfg.m, cfg.k, cfg.n);
+        }
+        const double compute_s = compute_timer.seconds();
+        const double total_s = total_timer.seconds();
+
+        double max_error = 0;
+        bool valid = true;
+        for (std::size_t i = 0; i < cfg.m; ++i) {
+            for (std::size_t j = 0; j < cfg.n; ++j) {
+                long double expected = 0;
+                for (std::size_t p = 0; p < cfg.k; ++p) {
+                    expected += static_cast<long double>(A[i * cfg.k + p]) * B[p * cfg.n + j];
+                }
+                long double error = std::abs(C[i * cfg.n + j] - expected);
+                if (!std::isfinite(error)) error = std::numeric_limits<long double>::infinity();
+                max_error = std::max(max_error, static_cast<double>(error));
+                if (error > 1e-12L + 1e-9L * std::abs(expected)) valid = false;
+            }
+        }
+        std::cout << parallel::csv_header << '\n' << std::setprecision(17)
+                  << "matmul," << cfg.algorithm << ',' << cfg.m << ',' << cfg.k << ',' << cfg.n << ','
+                  << cfg.seed << ',' << cfg.block << ',' << cfg.requested_threads << ',' << actual << ','
+                  << cfg.simd << ',' << repeat << ',' << init_s << ',' << compute_s << ",0," << total_s
+                  << ',' << max_error << ',' << valid << '\n';
+        return valid ? 0 : 2;
+    } catch (const std::exception& error) {
+        std::cerr << "matmul_bench: " << error.what() << '\n';
+        return 1;
+    }
 }
