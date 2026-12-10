@@ -32,3 +32,11 @@
 - Rà soát: a,b chỉ đọc; dot_omp dùng reduction từ G03. Bộ nhớ vector quản lý tự động; validation số luồng và độ dài xảy ra trước vùng parallel. Có ngưỡng sai số tuyệt đối/tương đối và tham chiếu long double ngoài vùng đo. Không phát sinh khóa tự quản lý.
 - Hạn chế: CMake/CTest chưa chạy do cmake chưa có trong PATH. G07–G09 chưa thực hiện trong nhánh này; đây là kiểm tra tính đúng, không phải bộ thí nghiệm hiệu năng đầy đủ.
 - Trạng thái: Codex không stage, commit hoặc push; người dùng tự review và commit. Các mục nhật ký AI trước được giữ nguyên.
+
+
+## 10/12/2026 — M04 và M05
+
+- Công cụ: OpenAI Codex. Prompt: “Làm M04 và M05 cho mình nhé, viết code và kiểm thử chính xác như yêu cầu, không sinh chú thích”.
+- Mã do AI viết: kiểm thử hai bản OpenMP, CLI đo ma trận xuất CSV và liên kết target CMake. Dùng lại ca mẫu, thuật toán, bộ sinh dữ liệu, đồng hồ và header CSV của nhóm.
+- Kiểm chứng: build trực tiếp bằng MinGW-w64 g++ 12.1, C++17, -O2 -Wall -Wextra -Werror -fopenmp và runtime MSYS2 dùng ở M01. Đạt 144/144 tổ hợp: 2 cách phân hoạch, 6 ca, 4 block, 3 mức luồng. So sánh từng phần tử và kiểm tra số luồng. Test dùng bộ nhớ quản lý bằng vector, không thêm vùng ghi chung trong mã song song.
+- Chạy cả năm thuật toán qua CLI, đọc lại CSV, kiểm tra trường thuật toán, seed, block, luồng yêu cầu/thực tế, repeat, valid và phạm vi thời gian. Khi giới hạn 2 luồng, rows/tiles yêu cầu 4 đều ghi thực tế 2. Chạy lại chế độ tham số vị trí và kiểm tra từ chối block=0 cho rows. Chưa chạy CTest trên máy này.
