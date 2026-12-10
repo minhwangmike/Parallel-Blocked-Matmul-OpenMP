@@ -8,6 +8,8 @@ find_package(OpenMP REQUIRED COMPONENTS CXX)
 add_library(dot_product src/dot_product.cpp)
 target_include_directories(dot_product PUBLIC include)
 target_link_libraries(dot_product PUBLIC OpenMP::OpenMP_CXX)
+add_executable(dot_bench apps/dot_bench.cpp)
+target_link_libraries(dot_bench PRIVATE dot_product)
 
 # G01: register already implemented matrix components for integration.
 add_library(matmul_seq src/matmul_seq.cpp)
@@ -20,6 +22,11 @@ target_link_libraries(matmul_bench PRIVATE matmul_seq)
 
 include(CTest)
 if(BUILD_TESTING)
+    add_executable(test_dot_product tests/test_dot_product.cpp)
+    target_link_libraries(test_dot_product PRIVATE dot_product)
+    add_test(NAME dot_product COMMAND test_dot_product)
+    add_test(NAME dot_bench_seq COMMAND dot_bench --algorithm seq --n 17 --seed 42 --threads 1)
+    add_test(NAME dot_bench_omp COMMAND dot_bench --algorithm omp --n 17 --seed 42 --threads 2)
     add_executable(test_matmul_seq tests/test_matmul_seq.cpp)
     target_link_libraries(test_matmul_seq PRIVATE matmul_seq)
     add_test(NAME matmul_seq COMMAND test_matmul_seq)
@@ -27,4 +34,4 @@ if(BUILD_TESTING)
     target_link_libraries(test_openmp PRIVATE OpenMP::OpenMP_CXX)
     add_test(NAME openmp_team COMMAND test_openmp)
 endif()
-# G04/G06/G07: add vector tests/benchmark and matrix parallel tests when ready.
+# G07: finish integration with matrix parallel tests when M04 is ready.
