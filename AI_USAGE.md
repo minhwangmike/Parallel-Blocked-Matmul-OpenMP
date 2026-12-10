@@ -15,3 +15,20 @@
 - Rà soát: một luồng khởi tạo và ghi mỗi tile C qua toàn bộ chiều k. A và B chỉ được đọc. Luồng chính ghi số luồng thực tế một lần, hàm trả kết quả sau khi kết thúc vùng song song. Hai hàm không cấp phát bộ nhớ thủ công.
 - Kiểm chứng do Codex thực hiện bằng chương trình kiểm tra tạm: dùng 5 ca mẫu của nhóm và 6 ca tạo thêm có kích thước chữ nhật, lẻ hoặc chiều bằng 0. Đối chiếu từng phần tử với đáp án mẫu hoặc `matmul_ijk`, kiểm tra ghi đè C và giá trị canh biên. Mỗi lượt chạy đạt 330/330 tổ hợp (2 thuật toán, 11 ca, 5 kích thước tile, 3 mức yêu cầu luồng) và xử lý đúng 6 trường hợp tham số không hợp lệ. Lặp lại toàn bộ với `OMP_THREAD_LIMIT=2` cho cùng kết quả, bao gồm kiểm tra số luồng thực tế.
 - Môi trường kiểm tra: Windows, MinGW-w64 g++ 12.1, C++17, `-O2 -Wall -Wextra -Werror -fopenmp`. Đặt thư mục bin của MinGW đầu PATH cho tiến trình chạy và đặt DLL libgomp MSYS2 16.2.0-7 đã dùng ở M01 cạnh tệp thực thi. Đây là kiểm tra tính đúng, chưa đo hiệu năng.
+
+## 07/12/2026 — Giang, G01–G03
+
+- Công cụ: OpenAI Codex. Yêu cầu: code G01 đến G03, sau đó hướng dẫn tự commit lên nhánh khác.
+- Phần hỗ trợ: include/bench_config.hpp, include/dot_product.hpp, src/dot_product.cpp, CMakeLists.txt, docs/benchmark.md và .gitignore. Giữ nguyên tên file có sẵn; không sửa mã ma trận.
+- Kiểm chứng: GCC 15.2.0, C++17, -O3 -Wall -Wextra -Wpedantic -Werror -fopenmp. Chương trình kiểm tra tạm trong build/ kiểm tra tích vô hướng bằng 32, dữ liệu âm/rỗng, độ dài không khớp, thread không hợp lệ và validation cấu hình. Chạy với yêu cầu 1/2/4 luồng; chạy lại OMP_THREAD_LIMIT=2 xác nhận yêu cầu 4 nhưng ghi thực tế 2. Tất cả đạt.
+- Hạn chế: chưa chạy CMake do không có cmake trong PATH. CLI/runner theo hợp đồng là phần bàn giao cho G06/H08/M05, chưa được cài trong G01–G03. Chưa thực hiện G04–G09.
+- Trạng thái: người dùng tự review và commit; Codex chưa stage, commit hoặc push. Nhật ký AI của Minh được giữ nguyên.
+
+## 10/12/2026 — Giang, G04–G06
+
+- Công cụ: OpenAI Codex. Yêu cầu chính: tiếp tục G04, G05, G06 theo kế hoạch Excel, hướng dẫn tự commit lên nhánh giang/...
+- Phần hỗ trợ: tests/test_dot_product.cpp, include/input_generator.hpp, include/bench_time.hpp, apps/dot_bench.cpp; đăng ký target/test vector vào CMake và bổ sung tài liệu benchmark, ví dụ dữ liệu nhỏ. Không đổi tên file có sẵn.
+- Kiểm chứng: GCC 15.2.0, C++17, -O3 -Wall -Wextra -Wpedantic -Werror -fopenmp. Test vector và generator đạt, kể cả OMP_THREAD_LIMIT=2. Kiểm tra CLI/CSV với 16 cấu hình seq/omp và 11 trường hợp tham số sai. Ví dụ seed=42 được lấy bằng chương trình C++ chạy thực tế.
+- Rà soát: a,b chỉ đọc; dot_omp dùng reduction từ G03. Bộ nhớ vector quản lý tự động; validation số luồng và độ dài xảy ra trước vùng parallel. Có ngưỡng sai số tuyệt đối/tương đối và tham chiếu long double ngoài vùng đo. Không phát sinh khóa tự quản lý.
+- Hạn chế: CMake/CTest chưa chạy do cmake chưa có trong PATH. G07–G09 chưa thực hiện trong nhánh này; đây là kiểm tra tính đúng, không phải bộ thí nghiệm hiệu năng đầy đủ.
+- Trạng thái: Codex không stage, commit hoặc push; người dùng tự review và commit. Các mục nhật ký AI trước được giữ nguyên.
