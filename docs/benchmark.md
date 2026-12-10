@@ -1,7 +1,8 @@
 # G01 — Giao diện đo dùng chung (đề xuất bàn giao)
 
-G01–G03 chỉ cung cấp hợp đồng đo, khung build và hai hàm tích vô hướng.
-Chương trình đo, sinh dữ liệu, runner và thống kê thuộc G05–G09.
+G01–G03 cung cấp hợp đồng đo, khung build và hai hàm tích vô hướng.
+G04–G06 bổ sung test vector, sinh dữ liệu và chương trình đo vector.
+Runner và thống kê tiếp tục ở G08–G09.
 Hoàng Anh và Minh cần xác nhận hợp đồng trước khi nối chương trình ma trận.
 
 ## Tham số thống nhất
@@ -14,7 +15,7 @@ dot_bench --algorithm seq|omp --n N --seed S --threads P
 matmul_bench --algorithm ijk|ikj|blocked|rows|tiles --m M --k K --n N --seed S --block B --threads P --simd default|off|on
 ```
 
-Đây là giao diện cần triển khai ở G06/H08/M05, chưa phải lệnh CLI hiện có.
+CLI vector đã triển khai ở G06; CLI ma trận là hợp đồng chờ H08/M05 tích hợp.
 Ma trận A=M×K, B=K×N, C=M×N, double theo hàng. Mỗi phiên bản dùng cùng đầu vào.
 Vector dùng n; m,k,block=0. Ma trận blocked/rows/tiles yêu cầu block>0.
 ijk/ikj không dùng block, ghi block=0. Bản tuần tự dùng threads=1.
@@ -57,5 +58,58 @@ cmake --build build --config Release
 ctest --test-dir build -C Release --output-on-failure
 ```
 
-Khung chỉ thêm target có mã thực hiện; test vector và benchmark vector vẫn
-để đúng đầu việc G04/G06, test ma trận OpenMP chờ M04. G07 hoàn thiện tích hợp.
+Khung đã có target dot_bench, test_dot_product và hai smoke test CLI vector.
+Test ma trận OpenMP chờ M04; G07 hoàn thiện tích hợp toàn nhóm.
+
+## G04–G06: chạy và kiểm tra
+
+```powershell
+./build/dot_bench.exe --algorithm seq --n 65536 --seed 42 --threads 1
+./build/dot_bench.exe --algorithm omp --n 65536 --seed 42 --threads 4 --repeat 1
+```
+
+Với generator nhiều cấu hình của CMake, binary có thể nằm trong build/Release.
+CLI --help hiển thị các tham số. Mặc định seq, n=65536, seed=42, threads=1,
+repeat=1. --repeat là số thứ tự lượt đo, không phải yêu cầu chạy lặp; G08 phụ trách
+chạy nhiều lần. Mỗi tiến trình in một header và một dòng CSV, theo G01.
+Chỉ nhận các tùy chọn liệt kê; số âm, số vượt kiểu, tùy chọn lặp/không biết,
+thiếu giá trị và threads=0 gây exit code 1, lỗi ra stderr, không in CSV.
+Kết quả không đạt sai số gây exit code 2; đạt trả 0.
+
+Sinh a với seed S, b với seed S+1 (quay vòng uint64 nếu S là giá trị lớn nhất).
+Mỗi mẫu phân bố [0,1), dùng mt19937_64 và lấy 53 bit cao, nhân 2^-53.
+Ví dụ generate_vector(3,42):
+
+```text
+0.75515553295453897
+0.63903139385469743
+0.7521452007480266
+```
+
+generate_matrix(1,3,42) có cùng ba giá trị theo hàng. Các kích thước gây tràn
+phép nhân rows*cols bị từ chối. Đây là dữ liệu sinh để đo, không phải dữ liệu CSV tải vào.
+
+Timer dùng steady_clock. init_s gồm cấp phát và sinh a,b; compute_s gồm một lần
+gọi dot_seq/dot_omp; total_s đo liên tục từ trước init đến sau compute, có overhead
+đồng hồ nhỏ. io_s=0 vì không đọc file trong phép đo. Kiểm chứng long double
+(nâng kiểu trước khi nhân) và in CSV nằm ngoài total_s. total_s không phải thời
+gian sống toàn bộ tiến trình. Không có warmup trong G06; runner G08 sẽ quản lý.
+abs_error <= 1e-12 + 1e-9*abs(reference) là tiêu chí valid cho dữ liệu [0,1).
+
+G04 kiểm thử tính tay=32, số âm, toàn 0, độ dài lẻ, rỗng, một phần tử,
+kết quả triệt tiêu bằng 0, sai độ dài và thread không hợp lệ. Mỗi ca hợp lệ chạy
+seq và omp 1/2/4 thread. Dữ liệu sinh 100003 phần tử đối chiếu long double;
+kiểm tra lặp seed, khoảng giá trị, bố trí ma trận và overflow.
+
+Nếu chưa có CMake, kiểm tra bằng GCC trong PowerShell:
+
+```powershell
+New-Item -ItemType Directory -Force build | Out-Null
+g++ -std=c++17 -O3 -Wall -Wextra -Wpedantic -Werror -fopenmp -I include src/dot_product.cpp tests/test_dot_product.cpp -o build/test_dot_product.exe
+g++ -std=c++17 -O3 -Wall -Wextra -Wpedantic -Werror -fopenmp -I include src/dot_product.cpp apps/dot_bench.cpp -o build/dot_bench.exe
+./build/test_dot_product.exe
+```
+
+Ngày 10/12/2026: hai binary trên đã build và chạy bằng GCC 15.2.0. Test cũng
+đạt khi OMP_THREAD_LIMIT=2; yêu cầu 4 luồng được ghi nhận thực tế 2.
+CMake chưa được chạy trên máy này vì chưa có cmake trong PATH.
