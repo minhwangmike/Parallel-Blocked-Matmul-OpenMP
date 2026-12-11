@@ -5,17 +5,17 @@
 #include <string>
 
 namespace parallel {
-// Shared configuration contract; CLI parsing/runner are implemented in later tasks.
+
 struct BenchConfig {
-    std::string problem = "dot"; // dot or matmul
-    std::string algorithm = "seq"; // seq/omp or ijk/ikj/blocked/rows/tiles
-    std::size_t n = 65536; // vector length; output columns for matmul
-    std::size_t m = 0;     // unused for dot
-    std::size_t k = 0;     // unused for dot
+    std::string problem = "dot"; 
+    std::string algorithm = "seq"; 
+    std::size_t n = 65536; 
+    std::size_t m = 0;     
+    std::size_t k = 0;     
     std::uint64_t seed = 42;
-    std::size_t block = 0; // zero means not applicable
+    std::size_t block = 0; 
     int requested_threads = 1;
-    std::string simd = "default"; // off/on/default; compiler configuration is recorded separately
+    std::string simd = "default"; 
 };
 
 inline void validate_config(const BenchConfig& config) {

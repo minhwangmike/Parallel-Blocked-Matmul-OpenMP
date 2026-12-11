@@ -7,7 +7,7 @@
 #include <vector>
 
 namespace parallel {
-// Explicit 53-bit mapping gives repeatable double values in [0, 1).
+
 inline std::vector<double> generate_vector(std::size_t n, std::uint64_t seed) {
     std::mt19937_64 generator(seed);
     std::vector<double> values(n);
@@ -17,7 +17,7 @@ inline std::vector<double> generate_vector(std::size_t n, std::uint64_t seed) {
     return values;
 }
 
-// Matrix storage is row-major, as in the group's matrix interface.
+
 inline std::vector<double> generate_matrix(std::size_t rows, std::size_t cols,
                                             std::uint64_t seed) {
     if (cols != 0 && rows > std::numeric_limits<std::size_t>::max() / cols) {
