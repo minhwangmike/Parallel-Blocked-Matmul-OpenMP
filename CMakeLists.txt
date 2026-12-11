@@ -11,7 +11,6 @@ target_link_libraries(dot_product PUBLIC OpenMP::OpenMP_CXX)
 add_executable(dot_bench apps/dot_bench.cpp)
 target_link_libraries(dot_bench PRIVATE dot_product)
 
-# G01: register already implemented matrix components for integration.
 add_library(matmul_seq src/matmul_seq.cpp)
 target_include_directories(matmul_seq PUBLIC include)
 add_library(matmul_omp src/matmul_omp.cpp)
@@ -37,4 +36,4 @@ if(BUILD_TESTING)
     target_link_libraries(test_openmp PRIVATE OpenMP::OpenMP_CXX)
     add_test(NAME openmp_team COMMAND test_openmp)
 endif()
-# G07: finish integration with matrix parallel tests when M04 is ready.
+

@@ -57,7 +57,7 @@ int main(int argc, char** argv) {
         const parallel::Timer total_timer;
         const parallel::Timer init_timer;
         const auto a = parallel::generate_vector(config.n, config.seed);
-        // Unsigned wrap at maximum seed is defined; this keeps two deterministic streams.
+
         const auto b = parallel::generate_vector(config.n, config.seed + std::uint64_t{1});
         const double init_s = init_timer.seconds();
         const parallel::Timer compute_timer;
@@ -67,7 +67,6 @@ int main(int argc, char** argv) {
         const double compute_s = compute_timer.seconds();
         const double total_s = total_timer.seconds();
 
-        // Validation and CSV output are deliberately outside all measured scopes.
         long double reference = 0;
         for (std::size_t i=0; i<a.size(); ++i) reference += static_cast<long double>(a[i])*b[i];
         const long double error = std::abs(static_cast<long double>(result.value)-reference);
