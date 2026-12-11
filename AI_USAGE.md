@@ -40,3 +40,10 @@
 - Mã do AI viết: kiểm thử hai bản OpenMP, CLI đo ma trận xuất CSV và liên kết target CMake. Dùng lại ca mẫu, thuật toán, bộ sinh dữ liệu, đồng hồ và header CSV của nhóm.
 - Kiểm chứng: build trực tiếp bằng MinGW-w64 g++ 12.1, C++17, -O2 -Wall -Wextra -Werror -fopenmp và runtime MSYS2 dùng ở M01. Đạt 144/144 tổ hợp: 2 cách phân hoạch, 6 ca, 4 block, 3 mức luồng. So sánh từng phần tử và kiểm tra số luồng. Test dùng bộ nhớ quản lý bằng vector, không thêm vùng ghi chung trong mã song song.
 - Chạy cả năm thuật toán qua CLI, đọc lại CSV, kiểm tra trường thuật toán, seed, block, luồng yêu cầu/thực tế, repeat, valid và phạm vi thời gian. Khi giới hạn 2 luồng, rows/tiles yêu cầu 4 đều ghi thực tế 2. Chạy lại chế độ tham số vị trí và kiểm tra từ chối block=0 cho rows. Chưa chạy CTest trên máy này.
+
+
+## 11/12/2026 — Cấu hình so sánh phân hoạch ma trận OpenMP
+
+- Công cụ: OpenAI Codex. Yêu cầu: “Tiếp tục viết M06 cho mình và đối chiếu với code cũ để có thể chạy mượt mà nhé, đặt tên commit cho mình (không có mã nhiệm vụ M06)”.
+- Mã do AI soạn: configs/matmul_omp.json và scripts/run_matmul_benchmarks.py. Runner chung hiện rỗng trên nhánh Minh và main. Runner ma trận dùng giao diện tham số có tên của matmul_bench và giữ nguyên các cột CSV do chương trình đo trả về.
+- Kiểm chứng: cấu hình chính có 60 tổ hợp, 60 lượt làm nóng, 300 lượt đo. Chạy thử toàn bộ luồng xử lý với kích thước 33, 65, 128 và kiểm tra đủ 150 cặp rows/tiles trong 300 dòng. Chạy thêm từng thuật toán ở 512 và 1024, block 64, seed 42, 12 luồng; cả bốn lượt báo valid=1 và actual_threads=12. Đây là kiểm tra tích hợp, chưa chạy toàn bộ bộ đo chính.
