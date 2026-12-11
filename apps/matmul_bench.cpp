@@ -16,6 +16,7 @@
 #include <vector>
 #include <chrono>
 #include "matmul.hpp"
+#include "matmul_tile.hpp"
 
 double measure_ms(
     void (*func)(const double*, const double*, double*, std::size_t, std::size_t, std::size_t),
@@ -80,7 +81,7 @@ int main(int argc, char** argv) {
     if (argc == 1 || argv[1][0] != '-') return legacy_benchmark(argc, argv);
     if (argc == 2 && std::string_view(argv[1]) == "--help") {
         std::cout << "matmul_bench --algorithm ijk|ikj|blocked|rows|tiles --m M --k K --n N "
-                     "[--block B] [--threads P] [--seed S] [--repeat ID] [--simd default]\n"
+                     "[--block B] [--threads P] [--seed S] [--repeat ID] [--simd default|off|on]\n"
                      "matmul_bench [N [TILE [REPEATS]]]\n";
         return 0;
     }
@@ -109,7 +110,12 @@ int main(int argc, char** argv) {
             else throw std::invalid_argument("Unknown option: " + std::string(key));
         }
         parallel::validate_config(cfg);
-        if (cfg.simd != "default") throw std::invalid_argument("This build uses default SIMD settings");
+        if (cfg.simd != "default" && cfg.algorithm != "blocked") {
+            throw std::invalid_argument("Only blocked supports --simd off|on in this build");
+        }
+        if (cfg.simd == "on" && !matmul_omp_simd_active()) {
+            throw std::invalid_argument("This binary was built without OpenMP SIMD support");
+        }
         if ((cfg.algorithm == "ijk" || cfg.algorithm == "ikj") && cfg.block != 0) {
             throw std::invalid_argument("ijk and ikj require block=0");
         }
@@ -132,7 +138,13 @@ int main(int argc, char** argv) {
             auto multiply = cfg.algorithm == "rows" ? matmul_rows : matmul_tiles;
             actual = multiply(A.data(), B.data(), C.data(), cfg.m, cfg.k, cfg.n, cfg.block, cfg.requested_threads);
         } else if (cfg.algorithm == "blocked") {
-            matmul_tile(A.data(), B.data(), C.data(), cfg.m, cfg.k, cfg.n, cfg.block);
+            if (cfg.simd == "off") {
+                matmul_tile_nosimd(A.data(), B.data(), C.data(), cfg.m, cfg.k, cfg.n, cfg.block);
+            } else if (cfg.simd == "on") {
+                matmul_tile_simd(A.data(), B.data(), C.data(), cfg.m, cfg.k, cfg.n, cfg.block);
+            } else {
+                matmul_tile(A.data(), B.data(), C.data(), cfg.m, cfg.k, cfg.n, cfg.block);
+            }
         } else {
             auto multiply = cfg.algorithm == "ijk" ? matmul_ijk : matmul_ikj;
             multiply(A.data(), B.data(), C.data(), cfg.m, cfg.k, cfg.n);
