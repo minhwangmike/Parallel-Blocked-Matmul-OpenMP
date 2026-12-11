@@ -1,0 +1,9 @@
+{
+  "algorithms": ["rows", "tiles"],
+  "sizes": [128, 512, 1024],
+  "blocks": [32, 64],
+  "threads": [1, 2, 4, 8, 12],
+  "seed": 42,
+  "warmups": 1,
+  "repeats": 5
+}
