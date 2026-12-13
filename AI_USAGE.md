@@ -57,16 +57,6 @@
 - Trạng thái: chưa stage, commit hay push; người dùng tự rà soát diff và thực hiện commit/PR (không ghi mã việc trong tên commit theo ghi chú nhóm). Các mục nhật ký AI trước của Minh và Giang được giữ nguyên.
 
 
-## 13/12/2026 — Giang, build và công cụ thí nghiệm
-
-- Công cụ: OpenAI Codex. Yêu cầu: pull code mới nhất, hoàn thiện build/kiểm thử, chạy lặp, CSV, thống kê và biểu đồ; để người dùng tự commit lên nhánh giang/benchmark-tools. Không dùng mã đầu việc trong tên nhánh, thông điệp commit hoặc nội dung bổ sung.
-- Phần hỗ trợ: CMakeLists.txt, cấu hình vector và smoke ma trận, scripts/bench_common.py, run_benchmarks.py, summarize.py, plot_timing.py, tests/test_benchmark_tools.py, requirements.txt và tài liệu. Giữ nguyên tên các file sẵn có và nhật ký AI của các thành viên.
-- Kiểm chứng: CMake 4.5.1, Ninja 1.13.2, GCC 15.2.0, Windows; Release -O3 -DNDEBUG, OpenMP -fopenmp; matmul_seq có -fopenmp-simd và MATMUL_ENABLE_OMP_SIMD=1. Build thành công, 13/13 CTest đạt, gồm vector, ma trận tuần tự/song song, smoke thuật toán/SIMD và Python. Sửa link OpenMP cho MinGW; dùng Ninja vì MinGW Makefiles lỗi với đường dẫn tiếng Việt.
-- Số đo thực: 60 mẫu vector (12 cấu hình), 120 mẫu ma trận nhỏ (24 cấu hình), mỗi cấu hình 5 lượt sau warmup; runner sinh CSV, summary và hình. Kiểm tra nhóm/thống kê có test, không tạo số liệu giả. Không nhận kết quả ma trận nhỏ là khảo sát hiệu năng đầy đủ.
-- Hạn chế: cần người dùng bổ sung RAM/số lõi vật lý, xác nhận cờ build trên máy đo và chạy cấu hình ma trận lớn khi cần. Chưa thực hiện script scaling thuộc thành viên khác.
-- Trạng thái: sau khi review, người dùng yêu cầu commit và push trực tiếp lên main; đã đồng bộ thay đổi mới của nhóm và chạy lại toàn bộ CTest trước khi đưa lên.
-
-
 ## 13/12/2026 — Rà soát đồng thời và kiểm thử lặp cho nhân ma trận OpenMP
 
 - Công cụ: Claude Code (Claude Opus 5.5). Yêu cầu: làm M07 theo kế hoạch nhóm, sau khi đọc toàn bộ repo, file kế hoạch PDF và nhật ký phiên Codex trước đó.
@@ -74,3 +64,10 @@
 - Rà soát mã: mỗi lần lặp ghi một tile C rời nhau, tự đặt về 0 rồi cộng qua toàn bộ chiều k. A và B chỉ đọc, biến lặp là riêng, `actual_threads` chỉ luồng master ghi và được đọc sau barrier cuối vùng song song. Không có lock, critical hay atomic nên không có deadlock. Tham số được kiểm tra trước vùng song song, không có ngoại lệ ném trong vùng song song. Hàm không tự cấp phát bộ nhớ.
 - Kiểm chứng: MinGW-w64 g++ 12.1, C++17, `-Wall -Wextra -Wpedantic -Werror -fopenmp`, runtime libgomp MSYS2 như M01. Đạt 1060/1060 kiểm tra ở `-O2` và `-O0`, chạy lại với `OMP_THREAD_LIMIT=2` vẫn đạt. Thử hai bản hỏng cố ý ngoài repo (bỏ bước đặt tile về 0; bỏ `omp for` để mọi luồng cùng ghi mọi tile): test báo lỗi ở cả hai.
 - Hạn chế: không có ThreadSanitizer cho MinGW trên Windows nên phát hiện race dựa trên so sánh trùng bit và chạy lặp. Chưa chạy CTest vì máy chưa có cmake trong PATH.
+
+## 13/12/2026 — Giang, tích hợp build và kiểm thử
+
+- Công cụ: OpenAI Codex. Theo yêu cầu người dùng, chỉ giữ phần tích hợp build/CTest; gỡ công cụ chạy lặp, thống kê, biểu đồ và kết quả đo đã thêm ở commit trước bằng commit điều chỉnh, không viết lại lịch sử.
+- Phạm vi giữ lại: cấu hình CMake liên kết các thư viện vector/ma trận với OpenMP, sửa liên kết runtime cho MinGW và smoke test CLI ma trận cho tuần tự, SIMD, rows/tiles. Không sửa nguồn hoặc test C++ của thành viên khác.
+- Kiểm chứng: CMake/Ninja, GCC 15.2.0, Release; build và chạy lại CTest sau khi bỏ test Python phụ thuộc công cụ đã gỡ. Công cụ CMake/Ninja cài ở build chỉ phục vụ kiểm chứng, không được commit.
+- Commit trực tiếp lên main theo yêu cầu. Thông điệp commit chỉ mô tả nội dung, không có mã đầu việc. Các nhật ký sử dụng AI đã có của nhóm được giữ nguyên.

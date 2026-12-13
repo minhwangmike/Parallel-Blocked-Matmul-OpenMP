@@ -1,9 +1,9 @@
-# Phần bàn giao của Giang
+# Bàn giao tích hợp build của Giang
 
-- Tích hợp build/CTest cho các thành phần hiện có, smoke test CLI ma trận và Python.
-- Cấu hình vector ba kích thước; runner chung cho vector, ma trận và study SIMD/block.
-- CSV gốc, metadata môi trường/build, thống kê median/min/max và biểu đồ thời gian.
-- Tài liệu chạy tái lập, kiểm thử công cụ, số đo thực tế trong results/.
+Hoàn thiện CMake cho thư viện và chương trình vector, ma trận tuần tự/song song;
+liên kết OpenMP và đăng ký CTest. Bổ sung smoke test CLI ma trận chữ nhật,
+hai chế độ SIMD và hai cách phân hoạch song song. Giữ nguyên mã C++ của nhóm.
 
-Ngày 13/12/2026: Codex hỗ trợ triển khai theo yêu cầu, nhật ký trong AI_USAGE.md.
-Giang cần tự chạy và hiểu mã trước khi bảo vệ. Người dùng đã yêu cầu đưa phần này trực tiếp lên main sau khi kiểm thử; không tạo PR riêng.
+Theo yêu cầu người dùng, công cụ chạy lặp, thống kê, biểu đồ và số đo đã thêm
+ở commit trước được gỡ khỏi phiên bản hiện tại. Lịch sử commit được giữ lại.
+Codex hỗ trợ tích hợp và kiểm chứng; xem nhật ký AI_USAGE.md.

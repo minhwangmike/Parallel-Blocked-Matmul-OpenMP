@@ -57,12 +57,5 @@ if(BUILD_TESTING)
         add_test(NAME bench_${algorithm} COMMAND matmul_bench --algorithm ${algorithm}
             --m 5 --k 7 --n 9 --block 4 --seed 42 --threads 2)
     endforeach()
-    find_package(Python3 QUIET COMPONENTS Interpreter)
-    if(Python3_Interpreter_FOUND)
-        add_test(NAME benchmark_tools COMMAND ${Python3_EXECUTABLE}
-            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_benchmark_tools.py)
-    else()
-        message(STATUS "Python not found: run tests/test_benchmark_tools.py separately")
-    endif()
 endif()
 

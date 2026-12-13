@@ -1,9 +1,0 @@
-{
-  "problem": "dot",
-  "algorithms": ["seq", "omp"],
-  "sizes": [65536, 1048576, 16777216],
-  "threads": [1, 2, 4],
-  "seed": 42,
-  "warmups": 1,
-  "repeats": 5
-}

@@ -70,51 +70,20 @@ Minh thực hiện M09 sau khi các phần đã ghép. Chạy thử từ build v
 
 ## Tình trạng bộ khung
 
-Các thuật toán vector, ma trận tuần tự/song song, chương trình đo và công cụ chạy
-thí nghiệm đã được tích hợp. Hướng dẫn dưới đây dùng đúng tên tệp hiện có.
+Các tệp C++, Python và JSON hiện là chỗ bắt đầu cho từng đầu việc. Sau khi Giang thêm target và các bạn triển khai mã, cập nhật README này với lệnh build, chạy kiểm thử, sinh dữ liệu, chạy thí nghiệm và vẽ biểu đồ đã được nhóm chạy thử.
 
-## Build và kiểm thử
+## Build và kiểm thử toàn project
 
-Cần GCC có OpenMP và Python 3.9 trở lên. Cài công cụ Python vào môi trường riêng:
+Cần compiler C++17 hỗ trợ OpenMP, CMake và Ninja trong PATH. Trên Windows, dùng
+GCC/MinGW và Ninja để tránh lỗi MinGW Makefiles với đường dẫn có dấu.
 
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
 cmake -S . -B build/release -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build/release --parallel 4
 ctest --test-dir build/release --output-on-failure
 ```
 
-Đảm bảo thư mục bin của GCC nằm trong PATH. Dùng Ninja trên Windows để tránh lỗi
-đường dẫn tiếng Việt của MinGW Makefiles. CMake đăng ký test C++, smoke test cho
-các thuật toán ma trận/SIMD và test công cụ Python nếu tìm được interpreter.
-Có thể truyền `-DPython3_EXECUTABLE=...` để chọn Python chạy kiểm thử.
-
-## Chạy thí nghiệm
-
-```powershell
-python scripts/run_benchmarks.py --config configs/dot.json --exe build/release/dot_bench.exe --output results/dot_new.csv --build-flags="CMake Release: -O3 -DNDEBUG -fopenmp"
-python scripts/summarize.py results/dot_new.csv --output results/dot_new_summary.csv
-python scripts/plot_timing.py results/dot_new_summary.csv --output results/dot_new_timing.png
-```
-
-Thử quy trình ma trận nhỏ trước khi chạy cấu hình lớn:
-
-```powershell
-python scripts/run_benchmarks.py --config configs/smoke.json --exe build/release/matmul_bench.exe --output results/matrix_new.csv --build-flags="CMake Release: -O3 -DNDEBUG; matmul_seq: -fopenmp-simd -DMATMUL_ENABLE_OMP_SIMD=1; runtime: -fopenmp"
-python scripts/summarize.py results/matrix_new.csv --output results/matrix_new_summary.csv
-python scripts/plot_timing.py results/matrix_new_summary.csv --output results/matrix_new_timing.png
-```
-
-Với cấu hình tuần tự, chọn một nghiên cứu: `--study loop_order`, `block_sweep`,
-`simd_pair` hoặc `omp_baseline`. Ví dụ kiểm tra số cấu hình trước khi chạy:
-
-```powershell
-python scripts/run_benchmarks.py --config configs/matmul_seq.json --study simd_pair --exe build/release/matmul_bench.exe --output results/simd.csv --build-flags="Ghi dung co build cua binary" --dry-run
-```
-
-Bỏ `--dry-run` để đo thật; sửa `--build-flags` thành cờ thực tế. Cấu hình song song
-dùng `configs/matmul_omp.json`, không cần `--study`. Điều chỉnh thread theo CPU.
-Mỗi file output phải có tên mới; công cụ không ghi đè số liệu. Đọc
-[hướng dẫn đo](docs/benchmark.md) để hiểu warmup, metadata và giới hạn số đo.
+CMake tạo thư viện vector/ma trận tuần tự/song song và hai chương trình đo,
+đăng ký kiểm thử vector, ma trận và số luồng OpenMP. Smoke test chạy CLI ma trận
+chữ nhật với ijk/ikj, blocked SIMD off/on và rows/tiles.
+Không bao gồm công cụ chạy lặp, tổng hợp CSV hoặc vẽ biểu đồ trong lần bàn giao này.
