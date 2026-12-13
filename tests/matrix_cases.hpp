@@ -1,6 +1,7 @@
 #pragma once
-#include <vector>
+#include <cstddef>
 #include <string>
+#include <vector>
 
 struct MatmulCase {
     std::string name;
@@ -46,6 +47,13 @@ inline std::vector<MatmulCase> get_matmul_cases() {
             {0.0, 0.0, 0.0, 0.0},
             {5.0, 6.0, 7.0, 8.0},
             {0.0, 0.0, 0.0, 0.0}
+        },
+        {
+            "3x2 nhan 2x4 so am",
+            3, 2, 4,
+            {1.5, -2.0, 0.0, 3.5, -1.0, 0.5},
+            {2.0, -1.0, 0.5, 4.0, -3.0, 2.0, 1.0, -0.5},
+            {9.0, -5.5, -1.25, 7.0, -10.5, 7.0, 3.5, -1.75, -3.5, 2.0, 0.0, -4.25}
         }
     };
 }
