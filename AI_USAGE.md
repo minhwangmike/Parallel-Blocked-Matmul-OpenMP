@@ -57,6 +57,16 @@
 - Trạng thái: chưa stage, commit hay push; người dùng tự rà soát diff và thực hiện commit/PR (không ghi mã việc trong tên commit theo ghi chú nhóm). Các mục nhật ký AI trước của Minh và Giang được giữ nguyên.
 
 
+## 13/12/2026 — Giang, build và công cụ thí nghiệm
+
+- Công cụ: OpenAI Codex. Yêu cầu: pull code mới nhất, hoàn thiện build/kiểm thử, chạy lặp, CSV, thống kê và biểu đồ; để người dùng tự commit lên nhánh giang/benchmark-tools. Không dùng mã đầu việc trong tên nhánh, thông điệp commit hoặc nội dung bổ sung.
+- Phần hỗ trợ: CMakeLists.txt, cấu hình vector và smoke ma trận, scripts/bench_common.py, run_benchmarks.py, summarize.py, plot_timing.py, tests/test_benchmark_tools.py, requirements.txt và tài liệu. Giữ nguyên tên các file sẵn có và nhật ký AI của các thành viên.
+- Kiểm chứng: CMake 4.5.1, Ninja 1.13.2, GCC 15.2.0, Windows; Release -O3 -DNDEBUG, OpenMP -fopenmp; matmul_seq có -fopenmp-simd và MATMUL_ENABLE_OMP_SIMD=1. Build thành công, 13/13 CTest đạt, gồm vector, ma trận tuần tự/song song, smoke thuật toán/SIMD và Python. Sửa link OpenMP cho MinGW; dùng Ninja vì MinGW Makefiles lỗi với đường dẫn tiếng Việt.
+- Số đo thực: 60 mẫu vector (12 cấu hình), 120 mẫu ma trận nhỏ (24 cấu hình), mỗi cấu hình 5 lượt sau warmup; runner sinh CSV, summary và hình. Kiểm tra nhóm/thống kê có test, không tạo số liệu giả. Không nhận kết quả ma trận nhỏ là khảo sát hiệu năng đầy đủ.
+- Hạn chế: cần người dùng bổ sung RAM/số lõi vật lý, xác nhận cờ build trên máy đo và chạy cấu hình ma trận lớn khi cần. Chưa thực hiện script scaling thuộc thành viên khác.
+- Trạng thái: sau khi review, người dùng yêu cầu commit và push trực tiếp lên main; đã đồng bộ thay đổi mới của nhóm và chạy lại toàn bộ CTest trước khi đưa lên.
+
+
 ## 13/12/2026 — Rà soát đồng thời và kiểm thử lặp cho nhân ma trận OpenMP
 
 - Công cụ: Claude Code (Claude Opus 5.5). Yêu cầu: làm M07 theo kế hoạch nhóm, sau khi đọc toàn bộ repo, file kế hoạch PDF và nhật ký phiên Codex trước đó.

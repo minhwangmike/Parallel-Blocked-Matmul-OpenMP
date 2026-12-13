@@ -1,0 +1,45 @@
+{
+  "binary_sha256": "75c180b5495774846276b5ec6992e283bf1bb976787d17f2317b11f9b6f9cab5",
+  "compiler": "g++ (x86_64-posix-seh-rev1, Built by MinGW-Builds project) 15.2.0\nCopyright (C) 2025 Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.\n\n",
+  "build_flags": "CMake Release: -O3 -DNDEBUG; matmul_seq: -fopenmp-simd -DMATMUL_ENABLE_OMP_SIMD=1; runtime: -fopenmp",
+  "omp_environment": {},
+  "build_id": "585dba20d207f37f",
+  "executable": "D:\\Toán-Tin\\tinhtoansongsong\\benchmark-tools\\build\\release\\matmul_bench.exe",
+  "config": {
+    "problem": "matmul",
+    "algorithms": [
+      "ijk",
+      "ikj",
+      "blocked",
+      "rows",
+      "tiles"
+    ],
+    "sizes": [
+      17,
+      33,
+      65
+    ],
+    "blocks": [
+      8
+    ],
+    "threads": [
+      1,
+      2
+    ],
+    "seed": 42,
+    "warmups": 1,
+    "repeats": 5,
+    "simd_modes": [
+      "off",
+      "on"
+    ]
+  },
+  "study": null,
+  "platform": "Windows-11-10.0.22631-SP0",
+  "cpu": "Intel64 Family 6 Model 154 Stepping 4, GenuineIntel",
+  "logical_cpus": 12,
+  "timestamp": "2026-12-13T12:17:21.766089+00:00",
+  "status": "complete",
+  "measured_runs": 120,
+  "note": "Record physical cores and RAM manually; verify declared build flags."
+}

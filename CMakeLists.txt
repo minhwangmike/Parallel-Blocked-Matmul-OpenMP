@@ -4,6 +4,10 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 find_package(OpenMP REQUIRED COMPONENTS CXX)
+# Ensure the MinGW driver selects its matching OpenMP runtime at link time.
+if(MINGW AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    target_link_options(OpenMP::OpenMP_CXX INTERFACE -fopenmp)
+endif()
 
 add_library(dot_product src/dot_product.cpp)
 target_include_directories(dot_product PUBLIC include)
@@ -41,5 +45,24 @@ if(BUILD_TESTING)
     add_executable(test_openmp tests/test_openmp.cpp)
     target_link_libraries(test_openmp PRIVATE OpenMP::OpenMP_CXX)
     add_test(NAME openmp_team COMMAND test_openmp)
+    foreach(algorithm ijk ikj)
+        add_test(NAME bench_${algorithm} COMMAND matmul_bench --algorithm ${algorithm}
+            --m 5 --k 7 --n 9 --seed 42 --threads 1)
+    endforeach()
+    foreach(mode off on)
+        add_test(NAME bench_simd_${mode} COMMAND matmul_bench --algorithm blocked
+            --m 5 --k 7 --n 9 --block 4 --seed 42 --threads 1 --simd ${mode})
+    endforeach()
+    foreach(algorithm rows tiles)
+        add_test(NAME bench_${algorithm} COMMAND matmul_bench --algorithm ${algorithm}
+            --m 5 --k 7 --n 9 --block 4 --seed 42 --threads 2)
+    endforeach()
+    find_package(Python3 QUIET COMPONENTS Interpreter)
+    if(Python3_Interpreter_FOUND)
+        add_test(NAME benchmark_tools COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_benchmark_tools.py)
+    else()
+        message(STATUS "Python not found: run tests/test_benchmark_tools.py separately")
+    endif()
 endif()
 
