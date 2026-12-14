@@ -12,6 +12,8 @@ def load_config(path):
     config = json.loads(path.read_text(encoding="utf-8"))
     if sorted(config["algorithms"]) != ["rows", "tiles"]:
         raise ValueError("Expected both rows and tiles")
+    if config.get("baseline", "blocked") not in ("blocked", None):
+        raise ValueError("Baseline must be blocked or null")
     for key in ("sizes", "blocks", "threads"):
         values = config[key]
         if not values or any(type(x) is not int or x < 1 for x in values) or len(set(values)) != len(values):
@@ -57,6 +59,9 @@ def main():
     cfg = load_config(args.config)
     exe = args.exe.resolve(strict=True)
     jobs = list(itertools.product(cfg["sizes"], cfg["blocks"], cfg["threads"], cfg["algorithms"]))
+    if cfg.get("baseline", "blocked"):
+        jobs += [(size, block, 1, cfg.get("baseline", "blocked"))
+                 for size, block in itertools.product(cfg["sizes"], cfg["blocks"])]
     samples = list(itertools.product(jobs, range(1, cfg["repeats"] + 1)))
     print(f"{len(jobs)} configurations, {len(jobs) * cfg['warmups']} warmups, {len(samples)} measured runs")
     if args.dry_run:

@@ -71,3 +71,10 @@
 - Phạm vi giữ lại: cấu hình CMake liên kết các thư viện vector/ma trận với OpenMP, sửa liên kết runtime cho MinGW và smoke test CLI ma trận cho tuần tự, SIMD, rows/tiles. Không sửa nguồn hoặc test C++ của thành viên khác.
 - Kiểm chứng: CMake/Ninja, GCC 15.2.0, Release; build và chạy lại CTest sau khi bỏ test Python phụ thuộc công cụ đã gỡ. Công cụ CMake/Ninja cài ở build chỉ phục vụ kiểm chứng, không được commit.
 - Commit trực tiếp lên main theo yêu cầu. Thông điệp commit chỉ mô tả nội dung, không có mã đầu việc. Các nhật ký sử dụng AI đã có của nhóm được giữ nguyên.
+
+## 14/12/2026 — Minh, tính speedup và efficiency
+
+- Công cụ: Claude Code (Claude Opus 5.5). Yêu cầu: làm M08, kiểm tra Sync có tạo commit trùng không, rà soát logic toàn bộ code.
+- Phần do AI viết: `scripts/scaling.py`. Script đọc một hoặc nhiều CSV gốc theo cột G01, ghép mỗi bản song song với mốc tuần tự cùng bài toán, kích thước, seed, block và cấu hình SIMD (vector: `seq`; ma trận: `blocked`). Tính median `compute_s` và `total_s`, speedup = T_tuần_tự / T_song_song, efficiency = speedup / `actual_threads`, rồi vẽ riêng một hình cho mỗi cách chia (`rows`, `tiles`, `omp`). Script từ chối dòng `valid` khác 1, lượt đo trùng cấu hình và repeat, cấu hình thiếu mốc tuần tự; cảnh báo khi có ít hơn 5 lượt. Bổ sung khóa `baseline: "blocked"` vào `configs/matmul_omp.json` và `scripts/run_matmul_benchmarks.py` để runner đo thêm mốc tuần tự cho từng kích thước và block, theo mục `omp_baseline` trong `configs/matmul_seq.json`.
+- Kiểm chứng: Python 3.13.5, matplotlib 3.10.9, `matmul_bench`/`dot_bench` build bằng g++ 12.1. Chạy runner với kích thước 64/128/256, block 32, 1/2/4/8 luồng: 135 dòng (120 song song, 15 mốc), ra 24 dòng scaling và hai hình. Chạy với dữ liệu vector n=2^20. Kiểm tra thiếu mốc (thoát 1, liệt kê cấu hình), lượt trùng, dòng valid=0, cảnh báo thiếu lượt, và trường hợp yêu cầu 4 luồng nhưng thực tế 2 (efficiency chia cho 2). Xem trực tiếp các hình để kiểm tra nhãn và chú thích.
+- Hạn chế: chưa chạy bộ đo chính thức đầy đủ; số liệu thử trên kích thước nhỏ chỉ dùng để kiểm tra quy trình, không dùng cho báo cáo.
