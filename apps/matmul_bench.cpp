@@ -33,10 +33,35 @@ double measure_ms(
     return std::chrono::duration<double, std::milli>(t1 - t0).count() / repeats;
 }
 
+template<class T>
+T parse_number(std::string_view text) {
+    T value{};
+    auto result = std::from_chars(text.data(), text.data() + text.size(), value);
+    if (result.ec != std::errc{} || result.ptr != text.data() + text.size() || value < 0) {
+        throw std::invalid_argument("Invalid number: " + std::string(text));
+    }
+    return value;
+}
+
+template<class T>
+T parse_positive(std::string_view text, const char* name) {
+    const T value = parse_number<T>(text);
+    if (value == 0) {
+        throw std::invalid_argument(std::string(name) + " must be positive");
+    }
+    return value;
+}
+
 int legacy_benchmark(int argc, char* argv[]) {
-    std::size_t N       = (argc > 1) ? (std::size_t)std::atoi(argv[1]) : 256;
-    std::size_t TILE    = (argc > 2) ? (std::size_t)std::atoi(argv[2]) : 64;
-    int         REPEATS = (argc > 3) ? std::atoi(argv[3])              : 5;
+    if (argc > 4) {
+        throw std::invalid_argument("Positional mode accepts at most N TILE REPEATS");
+    }
+    const std::size_t N    = argc > 1 ? parse_positive<std::size_t>(argv[1], "N") : 256;
+    const std::size_t TILE = argc > 2 ? parse_positive<std::size_t>(argv[2], "TILE") : 64;
+    const int REPEATS      = argc > 3 ? parse_positive<int>(argv[3], "REPEATS") : 5;
+    if (N > std::vector<double>().max_size() / N) {
+        throw std::length_error("Matrix too large");
+    }
 
     printf("=== Benchmark Nhan Ma Tran Tuan Tu ===\n");
     printf("Kich thuoc: %zu x %zu | Tile: %zu | Lap: %d\n\n", N, N, TILE, REPEATS);
@@ -67,23 +92,20 @@ int legacy_benchmark(int argc, char* argv[]) {
     return 0;
 }
 
-template<class T>
-T parse_number(std::string_view text) {
-    T value{};
-    auto result = std::from_chars(text.data(), text.data() + text.size(), value);
-    if (result.ec != std::errc{} || result.ptr != text.data() + text.size() || value < 0) {
-        throw std::invalid_argument("Invalid number: " + std::string(text));
-    }
-    return value;
-}
-
 int main(int argc, char** argv) {
-    if (argc == 1 || argv[1][0] != '-') return legacy_benchmark(argc, argv);
-    if (argc == 2 && std::string_view(argv[1]) == "--help") {
+    if (argc == 1 || (argc == 2 && std::string_view(argv[1]) == "--help")) {
         std::cout << "matmul_bench --algorithm ijk|ikj|blocked|rows|tiles --m M --k K --n N "
                      "[--block B] [--threads P] [--seed S] [--repeat ID] [--simd default|off|on]\n"
-                     "matmul_bench [N [TILE [REPEATS]]]\n";
+                     "matmul_bench N [TILE [REPEATS]]\n";
         return 0;
+    }
+    if (argv[1][0] != '-') {
+        try {
+            return legacy_benchmark(argc, argv);
+        } catch (const std::exception& error) {
+            std::cerr << "matmul_bench: " << error.what() << '\n';
+            return 1;
+        }
     }
     try {
         parallel::BenchConfig cfg;
