@@ -1,0 +1,13 @@
+# Kết quả kiểm chứng công cụ
+
+Thư mục verification chứa số liệu chạy thực tế ngày 14/12/2026:
+
+- dot_raw.csv: 60 mẫu, 12 cấu hình với n=65536/1048576/16777216; seq và omp 1/2/4 thread.
+- matrix_raw.csv: 135 mẫu, 27 cấu hình, n=17/33/65, block=8; ijk,ikj,blocked default/off/on,rows,tiles.
+- Các file *_summary.csv: số mẫu, median,min,max theo từng cấu hình.
+- Các file *_timing.png: điểm median và khoảng min–max từ CSV tổng hợp.
+- Các file .environment.json: cấu hình, build flags, hash binary, compiler và môi trường.
+
+Mỗi cấu hình có 5 mẫu; warmup không ghi vào CSV. Ma trận nhỏ chỉ dùng kiểm chứng
+quy trình. Cần ghi thêm RAM và số lõi vật lý trước khi dùng cho báo cáo chính thức.
+Không ghi đè số đo; chọn output mới khi chạy lại. Xem README.md gốc để tái lập.

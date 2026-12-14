@@ -113,3 +113,49 @@ g++ -std=c++17 -O3 -Wall -Wextra -Wpedantic -Werror -fopenmp -I include src/dot_
 Ngày 10/12/2026: hai binary trên đã build và chạy bằng GCC 15.2.0. Test cũng
 đạt khi OMP_THREAD_LIMIT=2; yêu cầu 4 luồng được ghi nhận thực tế 2.
 CMake chưa được chạy trên máy này vì chưa có cmake trong PATH.
+
+## Quy trình chạy lặp và thống kê
+
+`scripts/run_benchmarks.py` nhận --config, --exe, --output, --build-flags;
+--compiler chỉ compiler đã dùng (mặc định g++), --timeout giới hạn giây mỗi tiến
+trình, --dry-run liệt kê cấu hình. Cấu hình có studies phải chọn --study để
+không trộn khảo sát vòng lặp, block và SIMD. Kích thước ma trận có thể là N hoặc
+[M,K,N]. File cấu hình vector dùng n=65536,1048576,16777216.
+
+Mỗi cấu hình chạy warmups lần trước khi lấy mẫu, warmup không ghi CSV và không
+tham gia thống kê. Mỗi lượt là tiến trình riêng; warmup chỉ làm nóng môi trường
+chung, không giữ thread pool giữa các lượt. Compute vẫn bao gồm tạo nhóm OpenMP.
+Thứ tự mẫu đo trộn bằng seed cố định. Runner yêu cầu ít nhất 5 mẫu mỗi cấu hình,
+đối chiếu tham số CSV với lệnh gọi, valid và số thread thực tế; dừng khi lỗi.
+Các mẫu đã hoàn tất được ghi ngay, metadata đánh dấu incomplete nếu lỗi/timeout.
+
+CSV giữ các cột chung, bổ sung build_id. File .environment.json đi kèm lưu
+SHA256 binary, phiên bản compiler, flags do người chạy khai báo, biến OMP, cấu
+hình, thời gian UTC, hệ điều hành, CPU logic và số mẫu thực tế/dự kiến. Người
+chạy cần bổ sung RAM, số lõi vật lý và xác nhận build flags đúng với binary.
+Output đã tồn tại bị từ chối để bảo toàn số đo.
+
+`summarize.py` nhận một hoặc nhiều CSV gốc. Khóa nhóm gồm build_id, bài toán,
+thuật toán, M,K,N,seed,block,thread yêu cầu/thực tế và SIMD. Mỗi nhóm ít nhất 5
+repeat duy nhất; thiếu mẫu, repeat trùng, valid=0, số âm/NaN/Inf hoặc metadata
+incomplete đều bị từ chối. Khi có metadata, kiểm tra cả build_id và tổng số dòng.
+Nếu nhóm thread thực tế thay đổi dẫn tới thiếu 5 mẫu ở từng nhóm, cần đo lại.
+
+CSV chuẩn từ runner khác của nhóm vẫn được nhận; nếu thiếu build_id thì ghi
+unrecorded và cảnh báo. Chỉ ghép những CSV này nếu xác nhận cùng môi trường và
+cờ build. Khi không có metadata, công cụ không thể phát hiện cấu hình mất toàn bộ.
+Không ghép hai lần đo độc lập có cùng repeat; tổng hợp riêng để tránh trùng mẫu.
+
+Thống kê xuất samples, median,min,max cho init_s,compute_s,io_s,total_s.
+`plot_timing.py summary.csv --output figure.png` vẽ điểm median và thanh min–max
+riêng cho từng cấu hình; --metric total_s (hoặc init_s/io_s) chọn phạm vi khác.
+Nhãn giữ kích thước đầy đủ, block, SIMD, thread, seed và build để không trộn
+ma trận chữ nhật hoặc build khác nhau. Đây là biểu đồ thời gian, scaling dùng
+script của Minh từ CSV gốc, không phải CSV tổng hợp.
+
+Kiểm chứng ngày 14/12/2026: test công cụ kiểm tra thống kê biết trước, cấu hình
+studies, baseline ma trận, dữ liệu chữ nhật, repeat trùng, thiếu mẫu, build/SIMD
+khác nhau và CSV chuẩn không có metadata. Build/CTest toàn nhóm vẫn chạy được.
+Bộ ma trận nhỏ trong results/verification chỉ kiểm tra quy trình, không thay
+thế thí nghiệm lớn. Kiểm chứng long double trong chương trình ma trận có chi phí
+O(MKN) ngoài thời gian đo, nên cấu hình 2048 có thể chạy lâu.

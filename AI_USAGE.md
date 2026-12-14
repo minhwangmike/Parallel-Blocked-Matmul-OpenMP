@@ -84,3 +84,12 @@
 - Công cụ: Claude Code (Claude Opus 5.5). Yêu cầu: sửa hai điểm phát hiện khi rà soát logic toàn project.
 - Phần do AI viết: `tests/test_openmp.cpp` chấp nhận số luồng thực tế nhỏ hơn yêu cầu khi `OMP_THREAD_LIMIT` thấp hơn, các trường hợp khác vẫn bắt buộc bằng nhau (cùng quy tắc với `tests/test_matmul_omp.cpp`). `apps/matmul_bench.cpp`: chạy không tham số in hướng dẫn thay vì tự chạy benchmark 256; chế độ tham số vị trí `N [TILE [REPEATS]]` của Hoàng Anh được giữ nguyên nhưng kiểm tra số dương, từ chối chữ, số âm, số 0, quá 3 tham số và kích thước tràn, báo lỗi ra stderr với exit code 1 thay vì dừng do ngoại lệ không được bắt. Chế độ tham số có tên và định dạng CSV không đổi.
 - Kiểm chứng: g++ 12.1, `-Wall -Wextra -Wpedantic -Werror -fopenmp`. `test_openmp` đạt khi không giới hạn và khi `OMP_THREAD_LIMIT=2` (yêu cầu 4, thực tế 2). Chạy chế độ vị trí hợp lệ và 7 bộ tham số sai, chạy lại ijk/ikj/rows và block=0 ở chế độ có tên, chạy lại runner và `scaling.py` với cấu hình nhỏ.
+
+## 14/12/2026 — Giang, chạy lặp và thống kê thời gian
+
+- Công cụ: OpenAI Codex. Prompt chính: pull code mới nhất, hoàn thiện phần chạy lặp/lưu CSV và thống kê/vẽ thời gian, sau đó hướng dẫn tự commit bằng câu tiếng Việt có dấu.
+- Phần hỗ trợ: configs/dot.json, configs/smoke.json, scripts/bench_common.py, run_benchmarks.py, summarize.py, plot_timing.py, tests/test_benchmark_tools.py, requirements.txt và tài liệu. Tái sử dụng bản công cụ từng kiểm chứng, cập nhật để nhận baseline từ cấu hình mới và CSV chuẩn của nhóm. Không thay đổi mã C++, CMake hay script scaling/runner ma trận của Minh.
+- Rà soát: warmup không xuất CSV; ít nhất 5 mẫu/cấu hình; ghi mỗi mẫu và trạng thái metadata; xác minh tham số, lỗi chương trình, build và số thread thực tế. Thống kê không trộn block, SIMD, kích thước, seed, thread hoặc build. Không tạo số liệu giả.
+- Kiểm chứng: GCC 15.2.0, CMake 4.5.1/Ninja 1.13.2, Windows, Release. Sáu test Python đạt; 12/12 CTest đạt sau build lại main mới. Runner tạo 60 mẫu vector và 135 mẫu ma trận nhỏ; các file CSV, summary và hình đi kèm là số đo thực. Kiểm tra khả năng dùng CSV với script scaling hiện có.
+- Hạn chế: ma trận nhỏ chỉ kiểm tra quy trình; chưa đo toàn bộ study lớn. Cần bổ sung RAM/lõi vật lý vào metadata trước khi dùng báo cáo. Các kiểm tra thống kê dùng số biết trước chỉ trong test, không trộn vào kết quả thực nghiệm.
+- Trạng thái: chưa stage/commit/push; người dùng tự review và commit. Thông điệp commit được hướng dẫn bằng tiếng Việt có dấu, không có mã đầu việc.

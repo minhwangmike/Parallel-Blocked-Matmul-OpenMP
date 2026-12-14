@@ -87,3 +87,48 @@ CMake tạo thư viện vector/ma trận tuần tự/song song và hai chương 
 đăng ký kiểm thử vector, ma trận và số luồng OpenMP. Smoke test chạy CLI ma trận
 chữ nhật với ijk/ikj, blocked SIMD off/on và rows/tiles.
 Không bao gồm công cụ chạy lặp, tổng hợp CSV hoặc vẽ biểu đồ trong lần bàn giao này.
+
+## Chạy lặp, tổng hợp và vẽ thời gian
+
+Giang bàn giao công cụ chung bên dưới. `scripts/run_matmul_benchmarks.py` và
+`scripts/scaling.py` của Minh được giữ nguyên; công cụ mới không thay đổi định dạng
+CSV cơ sở, chỉ bổ sung cột build_id để phân biệt binary/cấu hình build.
+
+Cài thư viện vẽ biểu đồ bằng Python 3.9 trở lên:
+
+```powershell
+python -m pip install -r requirements.txt
+python tests/test_benchmark_tools.py
+```
+
+Sau khi build CMake/Ninja, chạy vector (ba kích thước theo kế hoạch, 5 mẫu mỗi cấu hình):
+
+```powershell
+python scripts/run_benchmarks.py --config configs/dot.json --exe build/release/dot_bench.exe --output results/dot_new.csv --build-flags="CMake Release: -O3 -DNDEBUG -fopenmp"
+python scripts/summarize.py results/dot_new.csv --output results/dot_new_summary.csv
+python scripts/plot_timing.py results/dot_new_summary.csv --output results/dot_new_timing.png
+```
+
+Chạy ma trận nhỏ để kiểm tra quy trình, có mốc blocked mặc định cho scaling:
+
+```powershell
+python scripts/run_benchmarks.py --config configs/smoke.json --exe build/release/matmul_bench.exe --output results/matrix_new.csv --build-flags="CMake Release: -O3 -DNDEBUG; matmul_seq: -fopenmp-simd -DMATMUL_ENABLE_OMP_SIMD=1; runtime: -fopenmp"
+python scripts/summarize.py results/matrix_new.csv --output results/matrix_new_summary.csv
+python scripts/plot_timing.py results/matrix_new_summary.csv --output results/matrix_new_timing.png
+python scripts/scaling.py results/matrix_new.csv --output results/matrix_new_scaling.csv
+```
+
+Cờ build ở ví dụ dành cho GCC Release; phải sửa thành cờ thực tế nếu đổi compiler.
+Đổi tên output khi chạy lại, công cụ không ghi đè số liệu. Thư mục
+`results/verification/` có CSV và biểu đồ từ phép chạy kiểm chứng ngày 14/12/2026.
+
+Với cấu hình ma trận tuần tự hiện có, chọn `--study loop_order`, `block_sweep`,
+`simd_pair` hoặc `omp_baseline`. Xem trước cấu hình để tránh chạy bộ lớn ngoài ý muốn:
+
+```powershell
+python scripts/run_benchmarks.py --config configs/matmul_seq.json --study simd_pair --exe build/release/matmul_bench.exe --output results/simd.csv --build-flags="Cờ build thực tế" --dry-run
+```
+
+Bỏ `--dry-run` để đo. Ma trận song song dùng `configs/matmul_omp.json`, không cần
+`--study`; runner tự thêm baseline blocked theo cấu hình. Chọn số thread theo máy.
+Chi tiết quy ước, phạm vi đo và thống kê xem [tài liệu benchmark](docs/benchmark.md).
