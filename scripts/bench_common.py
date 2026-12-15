@@ -1,4 +1,3 @@
-"""Shared CSV contract and validation for measurement tools."""
 import math
 
 FIELDS = ('problem,algorithm,m,k,n,seed,block,requested_threads,actual_threads,'

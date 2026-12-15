@@ -1,4 +1,3 @@
-"""Aggregate valid measured runs without mixing builds, shapes, blocks or SIMD."""
 import argparse
 import csv
 from collections import defaultdict

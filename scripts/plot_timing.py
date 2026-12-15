@@ -1,5 +1,3 @@
-"""Render per-configuration median timing and min/max error bars."""
-import argparse
 import csv
 import math
 from pathlib import Path

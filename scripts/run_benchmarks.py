@@ -1,4 +1,3 @@
-"""Run configured vector/matrix jobs, preserve samples and build provenance."""
 import argparse
 import csv
 import datetime

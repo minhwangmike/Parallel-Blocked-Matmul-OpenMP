@@ -159,6 +159,29 @@ khác nhau và CSV chuẩn không có metadata. Build/CTest toàn nhóm vẫn ch
 Bộ ma trận nhỏ trong results/verification chỉ kiểm tra quy trình, không thay
 thế thí nghiệm lớn.
 
+## Speedup và efficiency bằng scaling.py
+
+Mặc định `scripts/scaling.py raw.csv --output scaling.csv [--plot-dir DIR]` ghép
+mỗi bản song song (omp; rows, tiles) với mốc tuần tự (seq; blocked) cùng cấu hình,
+tính speedup = median mốc / median song song và efficiency = speedup / số luồng
+thực tế, theo compute_s và total_s; biểu đồ có trục ngang là số luồng.
+
+Để so các phương án tuần tự với nhau, chọn mốc và phương án bằng `khóa=giá trị`
+(khóa: problem, algorithm, block, simd, requested_threads, actual_threads, source;
+source là tên file CSV đầu vào). Mốc và phương án được ghép theo bài toán, M, K, N,
+seed và build; mỗi cấu hình phải có đúng một mốc chạy 1 luồng. Cột efficiency chỉ
+có khi phương án nào đó chạy nhiều luồng. `--x-axis size|block` chọn trục ngang.
+
+```powershell
+python scripts/scaling.py loop_order_raw.csv --baseline algorithm=ijk --compare algorithm=ikj --compare algorithm=blocked --output loop_order_speedup.csv --plot-dir results/matmul_seq
+python scripts/scaling.py simd_pair_raw.csv --baseline algorithm=blocked,simd=off --compare simd=on --output simd_speedup.csv --plot-dir results/matmul_seq
+python scripts/scaling.py loop_order_raw.csv block_sweep_raw.csv --baseline algorithm=ijk --compare algorithm=blocked,source=block_sweep_raw.csv --x-axis block --output block_speedup.csv --plot-dir results/matmul_seq
+```
+
+Hai CSV cùng đo một cấu hình (như blocked block=64 ở loop_order và block_sweep) bị
+từ chối vì trùng mẫu; thêm source= để chọn một lần đo. Công cụ không ghi đè CSV
+hay hình đã có.
+
 ## Kiểm chứng kết quả nhân ma trận
 
 `matmul_bench --verify auto|full|sampled` chọn cách kiểm chứng C sau khi đo;
