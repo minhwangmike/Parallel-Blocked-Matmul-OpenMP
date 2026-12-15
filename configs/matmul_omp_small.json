@@ -1,0 +1,11 @@
+{
+  "problem": "matmul",
+  "algorithms": ["rows", "tiles"],
+  "baseline": "blocked",
+  "sizes": [128, 256, 512],
+  "blocks": [32, 64],
+  "threads": [1, 2, 4, 8, 12],
+  "seed": 42,
+  "warmups": 1,
+  "repeats": 5
+}

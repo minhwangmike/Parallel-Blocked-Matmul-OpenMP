@@ -7,7 +7,7 @@ from pathlib import Path
 
 BASELINES = {"dot": "seq", "matmul": "blocked"}
 PARALLEL = {"dot": ("omp",), "matmul": ("rows", "tiles")}
-CONFIG_KEYS = ("problem", "m", "k", "n", "seed", "block", "simd")
+CONFIG_KEYS = ("problem", "m", "k", "n", "seed", "block", "simd", "build_id")
 METRICS = ("compute_s", "total_s")
 MIN_RUNS = 5
 SERIES_COLORS = ("#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17")
@@ -16,10 +16,11 @@ INK = "#2b2b2b"
 MUTED = "#8a8a8a"
 
 OUTPUT_COLUMNS = [
-    "problem", "algorithm", "m", "k", "n", "seed", "block", "simd",
+    "problem", "algorithm", "m", "k", "n", "seed", "block", "simd", "build_id",
     "requested_threads", "actual_threads", "runs", "baseline_runs",
     "baseline_compute_s", "median_compute_s", "speedup_compute", "efficiency_compute",
     "baseline_total_s", "median_total_s", "speedup_total", "efficiency_total",
+    "speedup_vs_1thread_compute", "speedup_vs_1thread_total",
 ]
 
 
@@ -29,6 +30,7 @@ def read_rows(paths):
     for path in paths:
         with path.open(newline="", encoding="utf-8") as source:
             for row in csv.DictReader(source):
+                row.setdefault("build_id", "unrecorded")
                 if row.get("valid") != "1":
                     raise ValueError(f"{path}: invalid measurement in raw data: {row}")
                 identity = (row["algorithm"], config_key(row), row["requested_threads"], row["repeat"])
@@ -94,6 +96,12 @@ def compute_scaling(rows):
             result[f"speedup_{name}"] = speedup
             result[f"efficiency_{name}"] = speedup / actual
         results.append(result)
+    single = {(r["algorithm"], config_key_of(r)): r for r in results if r["actual_threads"] == 1}
+    for result in results:
+        reference = single.get((result["algorithm"], config_key_of(result)))
+        for metric in METRICS:
+            column = f"speedup_vs_1thread_{metric[:-2]}"
+            result[column] = reference[f"median_{metric}"] / result[f"median_{metric}"] if reference else ""
     return results, warnings
 
 
@@ -104,7 +112,7 @@ def sort_config(key):
 
 def write_csv(results, path):
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", newline="", encoding="utf-8") as output:
+    with path.open("x", newline="", encoding="utf-8") as output:
         writer = csv.DictWriter(output, fieldnames=OUTPUT_COLUMNS)
         writer.writeheader()
         for result in results:
@@ -123,7 +131,7 @@ def series_label(result):
     return f"size={shape}, block={result['block']}"
 
 
-def plot(results, directory):
+def plot(results, directory, sources, prefix):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -176,10 +184,17 @@ def plot(results, directory):
         handles, labels = axes[0][0].get_legend_handles_labels()
         fig.legend(handles, labels, loc="outside lower center", ncol=min(len(labels), 4), frameon=False,
                    handlelength=4)
+        builds = sorted({r["build_id"] for r in items})
+        if len(builds) > 1:
+            raise ValueError(f"Plot one build at a time: {problem} {algorithm} has builds {builds}")
+        fig.text(0.99, 0.995, f"Nguồn: {sources} · build {builds[0]}", ha="right", va="top",
+                 color=MUTED, fontsize=8)
         baseline = BASELINES[problem]
         fig.suptitle(f"{problem} · {algorithm} so với mốc tuần tự {baseline}", color=INK, fontsize=13,
                      x=0.01, ha="left")
-        path = directory / f"scaling_{problem}_{algorithm}.png"
+        path = directory / f"{prefix}_{problem}_{algorithm}.png"
+        if path.exists():
+            raise FileExistsError(f"Figure exists; choose a new output name: {path}")
         fig.savefig(path, dpi=150, facecolor="white")
         plt.close(fig)
         figures.append(path)
@@ -205,10 +220,13 @@ def main():
         parser.exit(1, "scaling.py: no parallel measurements found\n")
     for warning in warnings:
         print(f"warning: {warning}", file=sys.stderr)
+    if args.output.exists():
+        parser.exit(1, f"scaling.py: output exists; choose a new name: {args.output}\n")
     write_csv(results, args.output)
     print(f"{len(results)} scaling rows -> {args.output}")
     if args.plot_dir:
-        for path in plot(results, args.plot_dir):
+        sources = ", ".join(path.name for path in args.inputs)
+        for path in plot(results, args.plot_dir, sources, args.output.stem):
             print(f"figure -> {path}")
 
 

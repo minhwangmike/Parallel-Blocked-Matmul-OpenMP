@@ -56,7 +56,6 @@
 - Kiểm chứng: biên dịch bằng MSVC 19.43 (x64, C++17, `/O2 /W4 /WX`) ở cả ba chế độ (`/openmp:experimental`, `/openmp`, không OpenMP). Báo cáo `/Qvec-report:2` xác nhận `matmul_tile_block_simd` có `info C5001: Omp simd loop vectorized`, còn `matmul_tile_block_nosimd` có `info C5002 reason '1400'`. Chạy `test_matmul_seq` đạt 297/297 kiểm tra (gồm kích thước lẻ, chữ nhật, block lớn hơn kích thước ma trận, chạy lặp trên cùng bộ đệm C, `k=0`, `tile_size=0`), chạy lại `test_matmul_omp` đạt 168/168 kiểm tra, chạy `matmul_bench` với đủ 5 thuật toán và cặp `--simd off|on`, đồng thời kiểm tra từ chối 3 trường hợp tham số CLI sai và xác thực JSON `configs/matmul_seq.json` khớp mốc `configs/matmul_omp.json`.
 - Trạng thái: chưa stage, commit hay push; người dùng tự rà soát diff và thực hiện commit/PR (không ghi mã việc trong tên commit theo ghi chú nhóm). Các mục nhật ký AI trước của Minh và Giang được giữ nguyên.
 
-
 ## 13/12/2026 — Rà soát đồng thời và kiểm thử lặp cho nhân ma trận OpenMP
 
 - Công cụ: Claude Code (Claude Opus 5.5). Yêu cầu: làm M07 theo kế hoạch nhóm, sau khi đọc toàn bộ repo, file kế hoạch PDF và nhật ký phiên Codex trước đó.
@@ -93,3 +92,11 @@
 - Kiểm chứng: GCC 15.2.0, CMake 4.5.1/Ninja 1.13.2, Windows, Release. Sáu test Python đạt; 12/12 CTest đạt sau build lại main mới. Runner tạo 60 mẫu vector và 135 mẫu ma trận nhỏ; các file CSV, summary và hình đi kèm là số đo thực. Kiểm tra khả năng dùng CSV với script scaling hiện có.
 - Hạn chế: ma trận nhỏ chỉ kiểm tra quy trình; chưa đo toàn bộ study lớn. Cần bổ sung RAM/lõi vật lý vào metadata trước khi dùng báo cáo. Các kiểm tra thống kê dùng số biết trước chỉ trong test, không trộn vào kết quả thực nghiệm.
 - Trạng thái: chưa stage/commit/push; người dùng tự review và commit. Thông điệp commit được hướng dẫn bằng tiếng Việt có dấu, không có mã đầu việc.
+
+## 16/12/2026 — Minh, chạy thử tích hợp từ build đến biểu đồ
+
+- Công cụ: Claude Code (Claude Opus 5.5). Yêu cầu: hoàn thành M09 và kiểm tra lại logic toàn project.
+- Phần do AI làm: build bằng CMake/Ninja, chạy CTest và test công cụ Python, thêm `configs/matmul_omp_small.json`, chạy runner, summarize, plot_timing và scaling, lưu kết quả vào `results/m09/` kèm README (lệnh, môi trường, bảng truy ngược tệp). Sửa `scripts/scaling.py`: ghép cặp theo cả `build_id` của runner chung, không ghi đè CSV hoặc hình đã có, đặt tên hình theo tên CSV output, ghi tên CSV gốc và build_id trên hình, thêm cột `speedup_vs_1thread_*`. Thêm mục hướng dẫn ngắn vào `README.md` và `results/README.md`.
+- Kiểm chứng: CMake 4.5.1, Ninja, MinGW-w64 g++ 12.1 Release; CTest 12/12, `tests/test_benchmark_tools.py` 6/6. Chạy 330/330 lượt đo hợp lệ (66 cấu hình), 60 dòng scaling, 3 biểu đồ; xem lại hình. Chạy lại `scaling.py` trên CSV kiểm chứng của Giang (vector và ma trận) và trường hợp trộn hai build (không ghép mốc của build khác).
+- Phát hiện khi rà soát: (1) mốc `blocked` chậm hơn `rows`/`tiles` 1 luồng khoảng 1,3 lần vì GCC inline vòng lặp tile vào `matmul_tile`; đã xác nhận bằng `nm`/`objdump`, phép đo ghim một lõi P và chương trình đo trong cùng tiến trình (chênh không quá 10%); (2) ma trận nhỏ đo một lần mỗi tiến trình dao động tới 3 lần do CPU lai P/E; (3) runtime libgomp của MinGW 12.1 làm test OpenMP crash nếu không dùng DLL MSYS2. Ghi chi tiết trong `results/m09/README.md`. Không sửa mã C++ của thành viên khác.
+- Hạn chế: chưa chạy bộ đo chính thức; số liệu nhỏ chỉ để kiểm chứng quy trình. CMake, Ninja và matplotlib cài trong môi trường ảo ở `build-m09/` (bị Git bỏ qua) chỉ để kiểm chứng.

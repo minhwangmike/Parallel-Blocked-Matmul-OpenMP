@@ -1,0 +1,44 @@
+{
+  "binary_sha256": "25a726607529f1b12c011078b1cf742db91ea86cdf28450d1a26a6e05cd44a35",
+  "compiler": "g++.exe (MinGW-W64 x86_64-msvcrt-posix-seh, built by Brecht Sanders) 12.1.0\nCopyright (C) 2022 Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.\n\n",
+  "build_flags": "CMake 4.5.1 Release, Ninja, MinGW-w64 g++ 12.1; matmul_bench, matmul_omp: -O3 -DNDEBUG -std=c++17 -fopenmp; matmul_seq: -O3 -DNDEBUG -std=c++17 -fopenmp-simd -DMATMUL_ENABLE_OMP_SIMD=1; runtime: libgomp-1.dll MSYS2 16.2.0-7 beside the executable",
+  "omp_environment": {},
+  "build_id": "8716c0e46d9b368f",
+  "executable": "D:\\Python\\TTSS\\Parallel-Computing-Cannon\\build-m09\\release\\matmul_bench.exe",
+  "config": {
+    "problem": "matmul",
+    "algorithms": [
+      "rows",
+      "tiles"
+    ],
+    "baseline": "blocked",
+    "sizes": [
+      128,
+      256,
+      512
+    ],
+    "blocks": [
+      32,
+      64
+    ],
+    "threads": [
+      1,
+      2,
+      4,
+      8,
+      12
+    ],
+    "seed": 42,
+    "warmups": 1,
+    "repeats": 5
+  },
+  "study": null,
+  "platform": "Windows-11-10.0.26300-SP0",
+  "cpu": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+  "logical_cpus": 16,
+  "timestamp": "2026-12-15T20:18:35.280070+00:00",
+  "expected_runs": 330,
+  "status": "complete",
+  "measured_runs": 330,
+  "note": "Record physical cores and RAM manually; verify declared build flags."
+}

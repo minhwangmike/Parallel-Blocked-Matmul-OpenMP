@@ -132,3 +132,9 @@ python scripts/run_benchmarks.py --config configs/matmul_seq.json --study simd_p
 Bỏ `--dry-run` để đo. Ma trận song song dùng `configs/matmul_omp.json`, không cần
 `--study`; runner tự thêm baseline blocked theo cấu hình. Chọn số thread theo máy.
 Chi tiết quy ước, phạm vi đo và thống kê xem [tài liệu benchmark](docs/benchmark.md).
+
+## Chạy thử tích hợp hai bản OpenMP
+
+`configs/matmul_omp_small.json` chạy `rows`, `tiles` và mốc `blocked` trên ma trận nhỏ để kiểm tra trọn quy trình từ build, CTest, CSV gốc đến biểu đồ scaling. Lệnh, môi trường, kết quả và lưu ý khi đọc số liệu nằm trong [results/m09/README.md](results/m09/README.md).
+
+Với MinGW-w64 g++ 12.1, đặt `libgomp-1.dll` của MSYS2 cạnh các tệp `.exe` trong thư mục build; runtime đi kèm compiler này làm ba test OpenMP dừng với mã `0xc0000374`.

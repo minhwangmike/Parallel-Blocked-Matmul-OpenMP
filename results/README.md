@@ -11,3 +11,5 @@ Thư mục verification chứa số liệu chạy thực tế ngày 14/12/2026:
 Mỗi cấu hình có 5 mẫu; warmup không ghi vào CSV. Ma trận nhỏ chỉ dùng kiểm chứng
 quy trình. Cần ghi thêm RAM và số lõi vật lý trước khi dùng cho báo cáo chính thức.
 Không ghi đè số đo; chọn output mới khi chạy lại. Xem README.md gốc để tái lập.
+
+Thư mục m09 chứa lần chạy thử tích hợp ngày 16/12/2026 cho hai bản OpenMP (CSV gốc, tổng hợp, scaling và biểu đồ); xem results/m09/README.md.
