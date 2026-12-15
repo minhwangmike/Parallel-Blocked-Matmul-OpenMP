@@ -157,5 +157,25 @@ Kiểm chứng ngày 14/12/2026: test công cụ kiểm tra thống kê biết t
 studies, baseline ma trận, dữ liệu chữ nhật, repeat trùng, thiếu mẫu, build/SIMD
 khác nhau và CSV chuẩn không có metadata. Build/CTest toàn nhóm vẫn chạy được.
 Bộ ma trận nhỏ trong results/verification chỉ kiểm tra quy trình, không thay
-thế thí nghiệm lớn. Kiểm chứng long double trong chương trình ma trận có chi phí
-O(MKN) ngoài thời gian đo, nên cấu hình 2048 có thể chạy lâu.
+thế thí nghiệm lớn.
+
+## Kiểm chứng kết quả nhân ma trận
+
+`matmul_bench --verify auto|full|sampled` chọn cách kiểm chứng C sau khi đo;
+mặc định auto. Phần kiểm chứng nằm ngoài total_s. Mã ở src/matmul_verify.cpp.
+
+- full: đối chiếu mọi phần tử với tham chiếu long double, cùng tiêu chí
+  abs_error <= 1e-12 + 1e-9*abs(reference). Kết quả trùng từng bit với cách kiểm
+  tra cũ nhưng duyệt B theo hàng nên nhanh hơn khoảng 3 lần.
+- sampled: đối chiếu đầy đủ 8 hàng (luôn có hàng đầu và hàng cuối, các hàng còn
+  lại chọn ngẫu nhiên theo seed và repeat) với cùng tiêu chí, rồi kiểm tra
+  Freivalds 2 lần trên toàn bộ C: so C·r với A·(B·r) cho vector trọng số ngẫu
+  nhiên r có |r_j| thuộc [1,2). Ngưỡng mỗi hàng là 8(K+N)u·(|A|·|B|·1)_i với u là
+  đơn vị làm tròn của double, chặn trên sai số làm tròn của mọi thứ tự cộng (kể cả
+  FMA), nên kết quả đúng không bị báo sai. Một phần tử sai ở bất kỳ hàng nào luôn
+  bị phát hiện; hoán đổi, mất tile, NaN/Inf cũng bị bắt. Chi phí O(MK + KN + MN).
+- auto: full khi M·K·N <= 2^27 (đến 512^3), sampled khi lớn hơn.
+
+Ở chế độ sampled, abs_error là sai số lớn nhất trên các hàng đã đối chiếu đầy đủ.
+Đo trên i7-1260P với tiles, 8 luồng: n=1024 giảm từ 7,2 s xuống 0,3 s mỗi tiến
+trình; n=2048 khoảng 1,3 s, trong đó tính toán khoảng 1,0 s.

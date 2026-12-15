@@ -17,6 +17,7 @@
 #include <chrono>
 #include "matmul.hpp"
 #include "matmul_tile.hpp"
+#include "matmul_verify.hpp"
 
 double measure_ms(
     void (*func)(const double*, const double*, double*, std::size_t, std::size_t, std::size_t),
@@ -95,7 +96,8 @@ int legacy_benchmark(int argc, char* argv[]) {
 int main(int argc, char** argv) {
     if (argc == 1 || (argc == 2 && std::string_view(argv[1]) == "--help")) {
         std::cout << "matmul_bench --algorithm ijk|ikj|blocked|rows|tiles --m M --k K --n N "
-                     "[--block B] [--threads P] [--seed S] [--repeat ID] [--simd default|off|on]\n"
+                     "[--block B] [--threads P] [--seed S] [--repeat ID] [--simd default|off|on] "
+                     "[--verify auto|full|sampled]\n"
                      "matmul_bench N [TILE [REPEATS]]\n";
         return 0;
     }
@@ -113,6 +115,7 @@ int main(int argc, char** argv) {
         cfg.algorithm = "ijk";
         cfg.m = cfg.k = cfg.n = 256;
         std::uint64_t repeat = 1;
+        std::string_view verify = "auto";
         std::set<std::string_view> seen;
         for (int i = 1; i < argc; i += 2) {
             std::string_view key = argv[i];
@@ -129,9 +132,13 @@ int main(int argc, char** argv) {
             else if (key == "--repeat") repeat = parse_number<std::uint64_t>(value);
             else if (key == "--seed") cfg.seed = parse_number<std::uint64_t>(value);
             else if (key == "--simd") cfg.simd = value;
+            else if (key == "--verify") verify = value;
             else throw std::invalid_argument("Unknown option: " + std::string(key));
         }
         parallel::validate_config(cfg);
+        if (verify != "auto" && verify != "full" && verify != "sampled") {
+            throw std::invalid_argument("Unknown verify mode: " + std::string(verify));
+        }
         if (cfg.simd != "default" && cfg.algorithm != "blocked") {
             throw std::invalid_argument("Only blocked supports --simd off|on in this build");
         }
@@ -174,20 +181,13 @@ int main(int argc, char** argv) {
         const double compute_s = compute_timer.seconds();
         const double total_s = total_timer.seconds();
 
-        double max_error = 0;
-        bool valid = true;
-        for (std::size_t i = 0; i < cfg.m; ++i) {
-            for (std::size_t j = 0; j < cfg.n; ++j) {
-                long double expected = 0;
-                for (std::size_t p = 0; p < cfg.k; ++p) {
-                    expected += static_cast<long double>(A[i * cfg.k + p]) * B[p * cfg.n + j];
-                }
-                long double error = std::abs(C[i * cfg.n + j] - expected);
-                if (!std::isfinite(error)) error = std::numeric_limits<long double>::infinity();
-                max_error = std::max(max_error, static_cast<double>(error));
-                if (error > 1e-12L + 1e-9L * std::abs(expected)) valid = false;
-            }
-        }
+        const parallel::VerifyMode mode = verify == "full" ? parallel::VerifyMode::full
+                                        : verify == "sampled" ? parallel::VerifyMode::sampled
+                                        : parallel::select_verify_mode(cfg.m, cfg.k, cfg.n);
+        const parallel::VerifyResult check = parallel::verify_matmul(
+            A.data(), B.data(), C.data(), cfg.m, cfg.k, cfg.n, mode, cfg.seed, repeat);
+        const double max_error = check.max_abs_error;
+        const bool valid = check.valid;
         std::cout << parallel::csv_header << '\n' << std::setprecision(17)
                   << "matmul," << cfg.algorithm << ',' << cfg.m << ',' << cfg.k << ',' << cfg.n << ','
                   << cfg.seed << ',' << cfg.block << ',' << cfg.requested_threads << ',' << actual << ','

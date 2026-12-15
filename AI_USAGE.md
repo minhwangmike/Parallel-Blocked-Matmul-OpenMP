@@ -1,6 +1,6 @@
 # Nhật ký sử dụng AI
 
-## 07/12/2026 — M01, giao diện nhân ma trận và kiểm tra OpenMP
+## 07/12/2026 — Minh, giao diện nhân ma trận và kiểm tra OpenMP
 
 - Công cụ và yêu cầu chính: OpenAI Codex, “Làm M01 cho mình nhé”.
 - Mục đích: chuẩn bị khai báo hai hàm OpenMP và viết bài kiểm tra số luồng thực tế.
@@ -8,7 +8,7 @@
 - Kiểm chứng do Codex thực hiện: biên dịch bằng MinGW-w64 g++ 12.1 với C++17, `-O2 -Wall -Wextra -Werror -fopenmp`. Runtime mặc định của máy gặp lỗi heap khi vào vùng song song. Với `libgomp-1.dll` từ gói MSYS2 `mingw-w64-x86_64-libgomp-16.2.0-7` đặt cạnh tệp chạy, số luồng yêu cầu/thực tế lần lượt là 1/1, 2/2 và 4/4.
 - Rà soát mã: chỉ luồng chính của nhóm ghi biến đếm, sau đó chương trình đọc biến khi cả nhóm đã thoát vùng song song. Bài thử không cấp phát bộ nhớ thủ công và chưa thực hiện phép nhân ma trận. Thành viên phụ trách sẽ ghi nhận việc tự chạy và rà soát sau khi thực hiện.
 
-## 07/12/2026 — M02 và M03, nhân ma trận OpenMP
+## 07/12/2026 — Minh, nhân ma trận OpenMP
 
 - Công cụ: OpenAI Codex. Yêu cầu chính: “Tiếp tục làm M02, M03 nhé”.
 - Phần do AI viết: hai hàm trong `src/matmul_omp.cpp`. M02 phân phối các dải hàng của C. M03 phân phối từng cặp chỉ số tile hàng và cột bằng `collapse(2)`. Cả hai dùng `schedule(static)` và hàm `matmul_tile_block` có sẵn trong dự án.
@@ -33,21 +33,18 @@
 - Hạn chế: CMake/CTest chưa chạy do cmake chưa có trong PATH. G07–G09 chưa thực hiện trong nhánh này; đây là kiểm tra tính đúng, không phải bộ thí nghiệm hiệu năng đầy đủ.
 - Trạng thái: Codex không stage, commit hoặc push; người dùng tự review và commit. Các mục nhật ký AI trước được giữ nguyên.
 
-
-## 10/12/2026 — M04 và M05
+## 10/12/2026 — Minh, code và kiểm thử
 
 - Công cụ: OpenAI Codex. Prompt: “Làm M04 và M05 cho mình nhé, viết code và kiểm thử chính xác như yêu cầu, không sinh chú thích”.
 - Mã do AI viết: kiểm thử hai bản OpenMP, CLI đo ma trận xuất CSV và liên kết target CMake. Dùng lại ca mẫu, thuật toán, bộ sinh dữ liệu, đồng hồ và header CSV của nhóm.
 - Kiểm chứng: build trực tiếp bằng MinGW-w64 g++ 12.1, C++17, -O2 -Wall -Wextra -Werror -fopenmp và runtime MSYS2 dùng ở M01. Đạt 144/144 tổ hợp: 2 cách phân hoạch, 6 ca, 4 block, 3 mức luồng. So sánh từng phần tử và kiểm tra số luồng. Test dùng bộ nhớ quản lý bằng vector, không thêm vùng ghi chung trong mã song song.
 - Chạy cả năm thuật toán qua CLI, đọc lại CSV, kiểm tra trường thuật toán, seed, block, luồng yêu cầu/thực tế, repeat, valid và phạm vi thời gian. Khi giới hạn 2 luồng, rows/tiles yêu cầu 4 đều ghi thực tế 2. Chạy lại chế độ tham số vị trí và kiểm tra từ chối block=0 cho rows. Chưa chạy CTest trên máy này.
 
-
-## 11/12/2026 — Cấu hình so sánh phân hoạch ma trận OpenMP
+## 11/12/2026 — Minh, cấu hình so sánh phân hoạch ma trận OpenMP
 
 - Công cụ: OpenAI Codex. Yêu cầu: “Tiếp tục viết M06 cho mình và đối chiếu với code cũ để có thể chạy mượt mà nhé, đặt tên commit cho mình (không có mã nhiệm vụ M06)”.
 - Mã do AI soạn: configs/matmul_omp.json và scripts/run_matmul_benchmarks.py. Runner chung hiện rỗng trên nhánh Minh và main. Runner ma trận dùng giao diện tham số có tên của matmul_bench và giữ nguyên các cột CSV do chương trình đo trả về.
 - Kiểm chứng: cấu hình chính có 60 tổ hợp, 60 lượt làm nóng, 300 lượt đo. Chạy thử toàn bộ luồng xử lý với kích thước 33, 65, 128 và kiểm tra đủ 150 cặp rows/tiles trong 300 dòng. Chạy thêm từng thuật toán ở 512 và 1024, block 64, seed 42, 12 luồng; cả bốn lượt báo valid=1 và actual_threads=12. Đây là kiểm tra tích hợp, chưa chạy toàn bộ bộ đo chính.
-
 
 ## 11/12/2026 — Hoàng Anh, bổ sung hoàn thiện phần nhân ma trận tuần tự, SIMD và kiểm thử biên
 
@@ -56,7 +53,7 @@
 - Kiểm chứng: biên dịch bằng MSVC 19.43 (x64, C++17, `/O2 /W4 /WX`) ở cả ba chế độ (`/openmp:experimental`, `/openmp`, không OpenMP). Báo cáo `/Qvec-report:2` xác nhận `matmul_tile_block_simd` có `info C5001: Omp simd loop vectorized`, còn `matmul_tile_block_nosimd` có `info C5002 reason '1400'`. Chạy `test_matmul_seq` đạt 297/297 kiểm tra (gồm kích thước lẻ, chữ nhật, block lớn hơn kích thước ma trận, chạy lặp trên cùng bộ đệm C, `k=0`, `tile_size=0`), chạy lại `test_matmul_omp` đạt 168/168 kiểm tra, chạy `matmul_bench` với đủ 5 thuật toán và cặp `--simd off|on`, đồng thời kiểm tra từ chối 3 trường hợp tham số CLI sai và xác thực JSON `configs/matmul_seq.json` khớp mốc `configs/matmul_omp.json`.
 - Trạng thái: chưa stage, commit hay push; người dùng tự rà soát diff và thực hiện commit/PR (không ghi mã việc trong tên commit theo ghi chú nhóm). Các mục nhật ký AI trước của Minh và Giang được giữ nguyên.
 
-## 13/12/2026 — Rà soát đồng thời và kiểm thử lặp cho nhân ma trận OpenMP
+## 13/12/2026 — Minh, rà soát đồng thời và kiểm thử lặp cho nhân ma trận OpenMP
 
 - Công cụ: Claude Code (Claude Opus 5.5). Yêu cầu: làm M07 theo kế hoạch nhóm, sau khi đọc toàn bộ repo, file kế hoạch PDF và nhật ký phiên Codex trước đó.
 - Phần do AI viết: viết lại `tests/test_matmul_omp.cpp`, không sửa `src/matmul_omp.cpp`. Giữ các ca cũ, thêm 5 ca sinh bằng `generate_matrix` (67×45×53, 1×33×17, 31×1×29, 17×9×3, 3×4×5), block 1/2/3/4/8/16/64, 1/2/3/4/8 luồng. Mỗi kết quả vừa đối chiếu `matmul_ijk` trong ngưỡng 1e-12 + 1e-9·|x|, vừa phải trùng từng bit với `matmul_tile` cùng block. Thêm 50 lượt chạy lặp trên cùng bộ đệm C đã nạp NaN hoặc giá trị rác, ca m=0, n=0, k=0, và 4 tổ hợp tham số sai (block=0, threads=0, threads=-1) phải ném `invalid_argument` mà không ghi vào C. Số luồng thực tế phải bằng số yêu cầu, trừ khi `OMP_THREAD_LIMIT` nhỏ hơn.
@@ -100,3 +97,10 @@
 - Kiểm chứng: CMake 4.5.1, Ninja, MinGW-w64 g++ 12.1 Release; CTest 12/12, `tests/test_benchmark_tools.py` 6/6. Chạy 330/330 lượt đo hợp lệ (66 cấu hình), 60 dòng scaling, 3 biểu đồ; xem lại hình. Chạy lại `scaling.py` trên CSV kiểm chứng của Giang (vector và ma trận) và trường hợp trộn hai build (không ghép mốc của build khác).
 - Phát hiện khi rà soát: (1) mốc `blocked` chậm hơn `rows`/`tiles` 1 luồng khoảng 1,3 lần vì GCC inline vòng lặp tile vào `matmul_tile`; đã xác nhận bằng `nm`/`objdump`, phép đo ghim một lõi P và chương trình đo trong cùng tiến trình (chênh không quá 10%); (2) ma trận nhỏ đo một lần mỗi tiến trình dao động tới 3 lần do CPU lai P/E; (3) runtime libgomp của MinGW 12.1 làm test OpenMP crash nếu không dùng DLL MSYS2. Ghi chi tiết trong `results/m09/README.md`. Không sửa mã C++ của thành viên khác.
 - Hạn chế: chưa chạy bộ đo chính thức; số liệu nhỏ chỉ để kiểm chứng quy trình. CMake, Ninja và matplotlib cài trong môi trường ảo ở `build-m09/` (bị Git bỏ qua) chỉ để kiểm chứng.
+
+## 16/12/2026 — Minh, rút ngắn bước kiểm chứng kết quả của matmul_bench
+
+- Công cụ: Claude Code (Claude Opus 5.5). Yêu cầu: "Làm M10 cho mình nhé, viết code thật chuẩn".
+- Phần do AI làm: tách kiểm chứng ra `include/matmul_verify.hpp`, `src/matmul_verify.cpp` (thư viện `matmul_verify`); chế độ full duyệt B theo hàng, giữ nguyên tham chiếu long double và tiêu chí cũ; chế độ sampled đối chiếu đầy đủ 8 hàng (luôn có hàng đầu, hàng cuối) và kiểm tra Freivalds 2 lần với trọng số ngẫu nhiên trong ±[1,2), ngưỡng theo cận sai số làm tròn 8(K+N)u·(|A||B|1)_i. Thêm `--verify auto|full|sampled` vào `apps/matmul_bench.cpp` (auto: full khi M·K·N <= 2^27). Thêm `tests/test_matmul_verify.cpp`, 3 test CTest cho tùy chọn mới, mục mô tả trong `docs/benchmark.md`. Không đổi cột CSV, runner hay phần đo thời gian.
+- Kiểm chứng: g++ 12.1 `-Wall -Wextra -Wpedantic -Werror -Wshadow -Wconversion` ở -O2 và -O0; test mới 526/526; CMake/Ninja Release CTest 16/16; test công cụ Python 6/6. Chế độ full cho abs_error và valid trùng từng bit với cách cũ (kể cả khi có phần tử sai). Thử 7 bản cố ý làm hỏng (bỏ Freivalds, 0 lần chiếu, ngưỡng 0, mất hàng cuối, tham chiếu double, sai biên 2^27, trọng số ±1): test bắt cả 7. Siết ngưỡng chặt hơn 1000 lần vẫn chấp nhận mọi kết quả đúng của tiles/rows/blocked/ikj ở 1024 và 2048, dữ liệu dương và có dấu. Runner chung chạy 50 mẫu 256/1024 trong 12 s, mọi dòng valid=1; n=1024 giảm từ 7,2 s xuống 0,3 s mỗi tiến trình, n=2048 còn khoảng 1,3 s.
+- Hạn chế: ở chế độ sampled, abs_error chỉ tính trên các hàng đã đối chiếu đầy đủ. Chưa thử với MSVC (long double bằng double; ngưỡng Freivalds đã tính theo độ chính xác double nên vẫn đúng).
