@@ -55,7 +55,7 @@ class BenchmarkToolsTest(unittest.TestCase):
     def test_vector_jobs(self):
         config = json.loads((ROOT/'configs/dot.json').read_text())
         jobs = jobs_from_config(config)
-        self.assertEqual(len(jobs), 12)
+        self.assertEqual(len(jobs), 18)
         self.assertEqual({j['n'] for j in jobs}, {65536, 1048576, 16777216})
         self.assertTrue(all(j['requested_threads'] == 1 for j in jobs if j['algorithm'] == 'seq'))
 

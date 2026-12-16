@@ -129,3 +129,11 @@
 - Môi trường thực đọc được: Intel Core i5-1235U, 10 lõi vật lý (2 lớp hiệu năng, 8 lớp tiết kiệm), RAM từ GlobalMemoryStatusEx, trạng thái nguồn qua Windows API/powercfg; macro probe OpenMP 201511. DLL libgomp không có version resource nên version null kèm lý do và SHA256, không tự gán phiên bản.
 - Hạn chế: thu thập chi tiết tự động dành cho Windows. Macro/runtime từ probe cùng compiler và thư mục binary, không trích trực tiếp metadata build của benchmark; cần truyền đúng compiler thực dùng. Trạng thái nguồn chỉ chụp trước warmup.
 - Trạng thái: chưa stage/commit/push; người dùng tự review và commit.
+
+## 16/12/2026 — Giang, đo tích vô hướng trên một máy
+
+- Công cụ: OpenAI Codex. Yêu cầu: tiếp tục bộ đo vector theo phân công và hướng dẫn người dùng tự commit bằng tiếng Việt có dấu, không có mã hành động.
+- Phần hỗ trợ: configs/dot.json thêm mức 8 và 10 luồng theo 10 lõi vật lý đọc từ Windows; cập nhật số cấu hình trong test Python; sửa import argparse bị thiếu ở plot_timing.py; tạo results/dot gồm CSV gốc/môi trường/tổng hợp, biểu đồ compute và total, README tái lập.
+- Kiểm chứng: build Release bằng CMake/Ninja, GCC 15.2.0; 16/16 CTest và 9 test Python đạt. Runner chạy 18 cấu hình, mỗi cấu hình 1 warmup + 5 mẫu. 90 mẫu thực đều valid=1, số luồng thực tế khớp; kiểm tra độc lập repeat 1..5 và median/min/max mọi phạm vi. Không sửa tay CSV hoặc sinh số liệu giả.
+- Điều kiện chạy: i5-1235U, 10 lõi vật lý (2P/8E), 12 luồng logic, cắm sạc, pin 93%, High performance khi đo; khôi phục Balanced sau phép đo. Không tự đóng ứng dụng của người dùng, chưa xác nhận không có ứng dụng nền nặng. README nêu rõ giới hạn này và yêu cầu xác nhận/đo lại trước khi nhận số liệu chính thức.
+- Trạng thái: chưa stage/commit/push phần mới; người dùng review và tự commit. Chưa thực hiện phân tích speedup và đánh giá kết quả trong phần này.
