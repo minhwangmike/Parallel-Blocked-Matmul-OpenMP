@@ -14,6 +14,7 @@ Chạy ngày 17/12/2026 trên một máy, một binary Release build từ `main`
 | `matmul_omp_compute.png`, `matmul_omp_total.png` | Median và khoảng min–max của compute_s và total_s |
 | `matmul_omp_scaling.csv` | 96 dòng speedup/efficiency theo compute_s và total_s, so với blocked 1 luồng và với chính phương án ở 1 luồng (M13) |
 | `matmul_omp_scaling_matmul_rows.png`, `matmul_omp_scaling_matmul_tiles.png` | Speedup và efficiency của rows, tiles theo số luồng, mỗi kích thước và block một đường (M13) |
+| `matmul_omp_scaling_matmul_partitions.png` | So sánh rows và tiles trên cùng trục, mỗi kích thước một cột, speedup và efficiency theo compute_s (M17) |
 
 Cấu hình `configs/matmul_omp.json`: rows và tiles, M=K=N 128, 512, 1024, 2048
 (2048 là kích thước lớn), block 32 và 64, 1/2/4/8/12/16 luồng, seed 42, 1 warmup
@@ -85,6 +86,42 @@ Speedup theo compute_s ở 16 luồng:
   block 32 ở 2 luồng (1,009). Mốc blocked của các cấu hình này có median rơi vào cụm
   lõi E (ví dụ blocked 512, block 32: 34,1/38,7/53,5/54,7/58,6 ms) trong khi phương án
   rơi vào cụm lõi P. Các giá trị này không phải siêu tuyến tính thật.
+
+## So sánh rows và tiles (M17)
+
+`matmul_omp_scaling_matmul_partitions.png` đặt hai cách phân hoạch cạnh nhau: màu
+theo phương án (rows xanh, tiles cam), nét theo block (liền 32, đứt 64). Trục
+speedup riêng từng kích thước để thấy chênh lệch trong cùng kích thước; trục
+efficiency chung cả hàng nên hiện cả các điểm trên 1 đã giải thích ở M13.
+
+Để so trực tiếp hai cách mà không phụ thuộc mốc blocked, lấy tỉ số thời gian
+compute_s của tiles / rows ở cùng kích thước, block và số luồng (lớn hơn 1 là rows
+nhanh hơn), ở 2–16 luồng:
+
+| n | Theo median | Theo min |
+| --- | --- | --- |
+| 1024 | 0,72–1,12 | 0,86–1,09, trung vị 1,00 |
+| 2048 | 0,76–1,08 | 0,92–1,02, trung vị 0,98 |
+
+- Từ 1024 trở lên, rows và tiles nhanh như nhau trong phạm vi nhiễu đo: theo lượt
+  nhanh nhất chênh nhau phần lớn dưới 10%, và không cách nào nhanh hơn ổn định.
+  Theo median chênh tới khoảng 30% nhưng đổi chiều giữa các mức luồng, do mẫu bị
+  chia cụm lõi P/E.
+- Hai cách có chi phí tính như nhau: cùng hàm `compute_output_tile` và kernel
+  `matmul_tile_block`, mỗi tile của C do một luồng tính trọn qua mọi khối k, không có
+  đồng bộ trong vòng lặp. Khác biệt chỉ ở đơn vị chia việc: rows chia ⌈n/block⌉ dải
+  hàng (16–64 dải ở 1024, 2048), tiles dùng `collapse(2)` chia ⌈n/block⌉² ô (256–4096
+  ô). Với `schedule(static)`, tiles giao cho mỗi luồng một đoạn ô liền nhau theo thứ
+  tự hàng, nên cách đọc A, B gần giống rows; điểm lợi của tiles chỉ là cân bằng tải
+  mịn hơn khi số dải không chia hết cho số luồng. Ở 1024 và 2048, số dải đã đủ lớn so
+  với 16 luồng nên lợi thế này không thể hiện rõ.
+- Ở 512, block 64 chỉ có 8 dải: từ 8 luồng trở lên rows dùng tối đa 8 luồng, các
+  luồng còn lại không có việc, nên speedup dừng ở 3,5/4,0/3,2 (8/12/16 luồng); tiles
+  có 64 ô nên vẫn tăng tới 4,08/4,24/4,81. Hai bản cùng cấu hình dùng chung một mốc
+  nên chênh lệch này không do nhiễu của mốc. Ngoài kích thước 128, đây là trường hợp
+  duy nhất trong bộ đo mà cách chia tiles có lợi rõ.
+- Ở 128, cả hai đều chậm hơn bản tuần tự từ 8 luồng; chênh lệch giữa hai cách
+  không có ý nghĩa vì thời gian tính dưới 1 ms.
 
 ## Lưu ý khi phân tích (M14)
 

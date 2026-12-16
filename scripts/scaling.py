@@ -457,6 +457,101 @@ def plot_comparison(results, directory, sources, prefix, x_axis):
     return figures
 
 
+def partition_panels(results):
+    panels = {}
+    for problem in sorted({r["problem"] for r in results}):
+        items = [r for r in results if r["problem"] == problem]
+        algorithms = [a for a in PARALLEL[problem] if any(r["algorithm"] == a for r in items)]
+        if len(algorithms) < 2:
+            continue
+        builds = sorted({r["build_id"] for r in items})
+        if len(builds) > 1:
+            raise ValueError(f"Plot one build at a time: {problem} has builds {builds}")
+        blocks = sorted({int(r["block"]) for r in items})
+        if len(blocks) > len(LINE_STYLES):
+            raise ValueError(f"Too many blocks for one chart ({len(blocks)} > {len(LINE_STYLES)}): {problem}")
+        sizes = defaultdict(lambda: defaultdict(list))
+        for result in items:
+            if int(result["seed"]) != int(items[0]["seed"]):
+                raise ValueError(f"Plot one seed at a time: {problem}")
+            sizes[size_of(result)][(result["algorithm"], int(result["block"]))].append(
+                (result["actual_threads"], result["speedup_compute"], result["efficiency_compute"]))
+        for series in sizes.values():
+            for key, points in series.items():
+                points.sort()
+                threads = [point[0] for point in points]
+                if len(threads) != len(set(threads)):
+                    raise ValueError(f"Several results share one thread count in series {key}: {problem}")
+        panels[problem] = {"algorithms": algorithms, "blocks": blocks, "build": builds[0],
+                           "sizes": {size: dict(series) for size, series in sorted(sizes.items())}}
+    return panels
+
+
+def plot_partitions(results, directory, sources, prefix):
+    panels = partition_panels(results)
+    planned = []
+    for problem, panel in panels.items():
+        path = directory / f"{prefix}_{problem}_partitions.png"
+        if path.exists():
+            raise FileExistsError(f"Figure exists; choose a new output name: {path}")
+        planned.append((problem, panel, path))
+    if not planned:
+        return []
+
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    directory.mkdir(parents=True, exist_ok=True)
+    figures = []
+    for problem, panel, path in planned:
+        algorithms, blocks, sizes = panel["algorithms"], panel["blocks"], panel["sizes"]
+        fig, axes = plt.subplots(2, len(sizes), figsize=(3.3 * len(sizes) + 1.2, 7), sharex=True,
+                                 squeeze=False, constrained_layout=True)
+        every_point = [point for series in sizes.values() for points in series.values() for point in points]
+        max_threads = max(point[0] for point in every_point)
+        efficiency_top = max(1.0, *(point[2] for point in every_point)) * 1.08
+        for column, (size, series) in enumerate(sizes.items()):
+            speed_ax, eff_ax = axes[0][column], axes[1][column]
+            speed_ax.plot([1, max_threads], [1, max_threads], color=MUTED, linewidth=1, linestyle=(0, (4, 4)),
+                          label="ideal")
+            eff_ax.axhline(1.0, color=MUTED, linewidth=1, linestyle=(0, (4, 4)), label="ideal")
+            top = 1.0
+            for algorithm in algorithms:
+                for block in blocks:
+                    points = series.get((algorithm, block))
+                    if not points:
+                        continue
+                    threads = [point[0] for point in points]
+                    style = dict(color=SERIES_COLORS[PARALLEL[problem].index(algorithm)],
+                                 linestyle=LINE_STYLES[blocks.index(block)], linewidth=2, marker="o", markersize=7,
+                                 markeredgecolor="white", markeredgewidth=2, label=f"{algorithm}, block={block}")
+                    speed_ax.plot(threads, [point[1] for point in points], **style)
+                    eff_ax.plot(threads, [point[2] for point in points], **style)
+                    top = max(top, *(point[1] for point in points))
+            speed_ax.set_ylim(0, top * 1.15)
+            eff_ax.set_ylim(0, efficiency_top)
+            speed_ax.set_title(f"size={size_label(size)}", color=INK, fontsize=11, loc="left")
+            eff_ax.set_xlabel("số luồng thực tế", color=INK)
+            for ax in (speed_ax, eff_ax):
+                ax.set_xticks(sorted({point[0] for points in series.values() for point in points}))
+                style_axis(ax)
+        axes[0][0].set_ylabel("speedup = T_tuần tự / T_song song", color=INK)
+        axes[1][0].set_ylabel("efficiency = speedup / số luồng", color=INK)
+        handles, labels = axes[0][0].get_legend_handles_labels()
+        fig.legend(handles, labels, loc="outside lower center", ncol=min(len(labels), 5), frameon=False,
+                   handlelength=4)
+        fig.text(0.99, 0.995, f"Nguồn: {sources} · build {panel['build']}", ha="right", va="top",
+                 color=MUTED, fontsize=8)
+        fig.suptitle(f"{problem} · {' và '.join(algorithms)} theo median compute_s, mốc {BASELINES[problem]} 1 luồng"
+                     " · trục speedup riêng từng kích thước, efficiency chung", color=INK, fontsize=12,
+                     x=0.01, ha="left")
+        fig.savefig(path, dpi=150, facecolor="white")
+        plt.close(fig)
+        figures.append(path)
+    return figures
+
+
 def config_key_of(result):
     return tuple(str(result[key]) for key in CONFIG_KEYS)
 
@@ -509,7 +604,11 @@ def main():
     print(f"{len(results)} {'comparison' if comparison else 'scaling'} rows -> {args.output}")
     if args.plot_dir:
         if not comparison:
-            figures = plot(results, args.plot_dir, sources, args.output.stem)
+            try:
+                figures = plot(results, args.plot_dir, sources, args.output.stem)
+                figures += plot_partitions(results, args.plot_dir, sources, args.output.stem)
+            except (OSError, ValueError) as error:
+                parser.exit(1, f"scaling.py: {error}\n")
         for path in figures:
             print(f"figure -> {path}")
 

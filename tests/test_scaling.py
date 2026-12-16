@@ -5,6 +5,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -186,6 +187,87 @@ class ScalingTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Too many series"):
             scaling.plot_comparison(results, self.dir / "fig", "many.csv", "out", "size")
         self.assertFalse((self.dir / "fig").exists())
+
+    def partition_rows(self, build="b1"):
+        rows = []
+        for size, base in ((64, 8.0), (256, 16.0)):
+            for block in (16, 32):
+                rows += series("blocked", size, [base] * 5, block=block, build=build)
+                for algorithm, factor in (("rows", 1.0), ("tiles", 2.0)):
+                    for threads in (1, 2, 4):
+                        rows += series(algorithm, size, [base * factor / threads] * 5, block=block,
+                                       threads=threads, build=build)
+        return rows
+
+    def test_partition_panels_hold_scaling_values(self):
+        path = self.raw("omp.csv", self.partition_rows() + series("seq", 1024, [4.0] * 5, problem="dot")
+                        + series("omp", 1024, [2.0] * 5, problem="dot", threads=2))
+        results, _ = scaling.compute_scaling(scaling.read_rows([path]))
+        panels = scaling.partition_panels(results)
+        self.assertEqual(list(panels), ["matmul"])
+        panel = panels["matmul"]
+        self.assertEqual((panel["algorithms"], panel["blocks"], panel["build"]), (["rows", "tiles"], [16, 32], "b1"))
+        self.assertEqual(list(panel["sizes"]), [(64, 64, 64), (256, 256, 256)])
+        expected = {(r["algorithm"], scaling.size_of(r), int(r["block"]), r["actual_threads"]):
+                    (r["speedup_compute"], r["efficiency_compute"]) for r in results if r["problem"] == "matmul"}
+        drawn = {(algorithm, size, block, threads): (speedup, efficiency)
+                 for size, series_map in panel["sizes"].items()
+                 for (algorithm, block), points in series_map.items()
+                 for threads, speedup, efficiency in points}
+        self.assertEqual(drawn, expected)
+        self.assertEqual(panel["sizes"][(64, 64, 64)][("tiles", 32)], [(1, 0.5, 0.5), (2, 1.0, 0.5), (4, 2.0, 0.5)])
+
+    def test_partition_plot_and_rejections(self):
+        results, _ = scaling.compute_scaling(scaling.read_rows([self.raw("omp.csv", self.partition_rows())]))
+        figures = scaling.plot_partitions(results, self.dir / "fig", "omp.csv", "out")
+        self.assertEqual([p.name for p in figures], ["out_matmul_partitions.png"])
+        self.assertGreater(figures[0].stat().st_size, 0)
+        with self.assertRaises(FileExistsError):
+            scaling.plot_partitions(results, self.dir / "fig", "omp.csv", "out")
+        only_rows = [r for r in results if r["algorithm"] == "rows"]
+        self.assertEqual(scaling.plot_partitions(only_rows, self.dir / "none", "omp.csv", "out"), [])
+        mixed, _ = scaling.compute_scaling(scaling.read_rows([
+            self.raw("b1.csv", self.partition_rows("b1")), self.raw("b2.csv", self.partition_rows("b2"))]))
+        with self.assertRaisesRegex(ValueError, "one build"):
+            scaling.plot_partitions(mixed, self.dir / "mixed", "b1.csv, b2.csv", "out")
+        many = [dict(r, block=block) for r in results for block in range(1, 6)]
+        with self.assertRaisesRegex(ValueError, "Too many blocks"):
+            scaling.plot_partitions(many, self.dir / "many", "omp.csv", "out")
+        self.assertFalse(any((self.dir / name).exists() for name in ("none", "mixed", "many")))
+
+    def test_partition_plot_axes_show_every_point(self):
+        results, _ = scaling.compute_scaling(scaling.read_rows([self.raw("omp.csv", self.partition_rows())]))
+        for result in results:
+            if result["m"] == "256" and result["algorithm"] == "rows" and result["actual_threads"] == 2:
+                result.update(speedup_compute=3.4, efficiency_compute=1.7)
+        captured = []
+        with mock.patch("matplotlib.pyplot.close", side_effect=captured.append):
+            scaling.plot_partitions(results, self.dir / "fig", "omp.csv", "out")
+        (figure,) = captured
+        layout = sorted(figure.axes, key=lambda ax: (-round(ax.get_position().y0, 3), ax.get_position().x0))
+        speed_axes, eff_axes = layout[:2], layout[2:]
+        for column, size in enumerate(("64", "256")):
+            items = [r for r in results if r["m"] == size]
+            self.assertEqual(speed_axes[column].get_title(loc="left"), f"size={size}")
+            self.assertEqual(speed_axes[column].get_ylim()[0], 0)
+            self.assertGreaterEqual(speed_axes[column].get_ylim()[1], max(r["speedup_compute"] for r in items))
+            self.assertEqual(eff_axes[column].get_ylim()[0], 0)
+            self.assertGreaterEqual(eff_axes[column].get_ylim()[1], 1.7)
+            self.assertEqual(len([line for line in speed_axes[column].get_lines() if line.get_marker() == "o"]), 4)
+
+    def test_cli_default_mode_draws_partition_figure(self):
+        path = self.raw("omp.csv", self.partition_rows())
+        done = self.run_cli(path, "--output", self.dir / "s.csv", "--plot-dir", self.dir / "fig")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(sorted(p.name for p in (self.dir / "fig").iterdir()),
+                         ["s_matmul_partitions.png", "s_matmul_rows.png", "s_matmul_tiles.png"])
+        done = self.run_cli(path, "--output", self.dir / "t.csv", "--plot-dir", self.dir / "fig")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        (self.dir / "fig" / "u_matmul_partitions.png").write_bytes(b"")
+        done = self.run_cli(path, "--output", self.dir / "u.csv", "--plot-dir", self.dir / "fig")
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("Figure exists", done.stderr)
+        self.assertNotIn("Traceback", done.stderr)
 
     def test_cli(self):
         path = self.raw("loop.csv", series("ijk", 64, [4.0] * 5) + series("ikj", 64, [2.0] * 5))

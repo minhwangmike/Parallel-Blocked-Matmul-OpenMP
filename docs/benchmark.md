@@ -165,6 +165,10 @@ Mặc định `scripts/scaling.py raw.csv --output scaling.csv [--plot-dir DIR]`
 mỗi bản song song (omp; rows, tiles) với mốc tuần tự (seq; blocked) cùng cấu hình,
 tính speedup = median mốc / median song song và efficiency = speedup / số luồng
 thực tế, theo compute_s và total_s; biểu đồ có trục ngang là số luồng.
+Khi một bài toán có từ hai cách phân hoạch trở lên (rows và tiles), công cụ vẽ thêm
+`<output>_<problem>_partitions.png`: mỗi kích thước một cột, hàng trên speedup,
+hàng dưới efficiency theo median compute_s, các cách phân hoạch và block chung một
+trục. Trục speedup riêng từng kích thước; trục efficiency chung cho cả hàng.
 
 Để so các phương án tuần tự với nhau, chọn mốc và phương án bằng `khóa=giá trị`
 (khóa: problem, algorithm, block, simd, requested_threads, actual_threads, source;
