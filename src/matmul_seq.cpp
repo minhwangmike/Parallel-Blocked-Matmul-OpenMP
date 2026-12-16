@@ -18,6 +18,16 @@
 #define MATMUL_HAS_OMP_SIMD 0
 #endif
 
+#if defined(_MSC_VER)
+#define MATMUL_NOINLINE __declspec(noinline)
+#elif defined(__GNUC__) && !defined(__clang__)
+#define MATMUL_NOINLINE __attribute__((noinline, noclone))
+#elif defined(__clang__)
+#define MATMUL_NOINLINE __attribute__((noinline))
+#else
+#define MATMUL_NOINLINE
+#endif
+
 #if defined(__GNUC__) && !defined(__clang__)
 #define MATMUL_NO_VECTORIZE __attribute__((noinline, optimize("no-tree-vectorize")))
 #else
@@ -108,6 +118,7 @@ void matmul_ikj(const double* A, const double* B, double* C,
     }
 }
 
+MATMUL_NOINLINE
 void matmul_tile_block(
     const double* A, const double* B, double* C,
     std::size_t tile_rows, std::size_t tile_inner, std::size_t tile_cols,
