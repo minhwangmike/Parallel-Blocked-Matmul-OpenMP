@@ -13,3 +13,5 @@ quy trình. Cần ghi thêm RAM và số lõi vật lý trước khi dùng cho b
 Không ghi đè số đo; chọn output mới khi chạy lại. Xem README.md gốc để tái lập.
 
 Thư mục m09 chứa lần chạy thử tích hợp ngày 16/12/2026 cho hai bản OpenMP (CSV gốc, tổng hợp, scaling và biểu đồ); xem results/m09/README.md.
+
+Thư mục matmul_omp chứa bộ đo chính thức ngày 17/12/2026 cho hai bản OpenMP rows và tiles (128 đến 2048, 1 đến 16 luồng, mốc blocked); xem results/matmul_omp/README.md. Số liệu trong m09 chỉ còn giá trị kiểm chứng quy trình.

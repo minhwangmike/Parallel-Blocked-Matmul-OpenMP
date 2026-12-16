@@ -112,14 +112,12 @@
 - Kiểm chứng: `tests/test_scaling.py` 13 test (15 subtest) và `tests/test_benchmark_tools.py` 6 test đều đạt. Chế độ mặc định chạy lại trên `results/m09/matmul_omp_small_raw.csv` cho CSV trùng từng byte với bản đã commit. Tỉ số trên `results/verification/matrix_raw.csv` khớp median tính độc lập. Thử 8 bản cố ý làm hỏng (đảo tỉ số, luôn in efficiency, bỏ kiểm tra trùng, bỏ kiểm tra mốc mơ hồ, bỏ kiểm tra chồng lấn, bỏ qua source=, dùng trung bình thay median, tạo thư mục hình trước khi kiểm tra): test bắt cả 8. Xem lại hình theo kích thước và theo block.
 - Hạn chế: số liệu tuần tự chính thức chưa có (chờ H11); hình theo block mới thử trên dữ liệu tổng hợp.
 
-
 ## 16/12/2026 — Hoàng Anh, thống nhất mã máy nhân tile bằng noinline
 
 - Công cụ: Antigravity. Yêu cầu chính: pull code mới nhất từ `main` và tiếp tục các phần việc của Hoàng Anh trong bảng Excel phân công, mỗi task 1 commit, tên commit không chứa mã việc.
 - Phần hỗ trợ: thêm macro `MATMUL_NOINLINE` (`__declspec(noinline)` cho MSVC, `__attribute__((noinline, noclone))` cho GCC, `__attribute__((noinline))` cho Clang) và gắn lên định nghĩa `matmul_tile_block` trong `src/matmul_seq.cpp` để `matmul_tile`, `matmul_rows` và `matmul_tiles` dùng chung một bản mã máy thay vì bị inline khác nhau. Không đổi chữ ký hàm hay mã của thành viên khác.
 - Kiểm chứng: biên dịch Release bằng MSVC 19.43.34809 (x64, C++17, `/O2 /DNDEBUG /W4 /WX`) ở cả ba chế độ `/openmp:experimental`, `/openmp` và không OpenMP (không có cảnh báo/lỗi). `dumpbin /disasm` trên `matmul_seq.obj` xác nhận `matmul_tile` gọi gián tiếp qua địa chỉ hàm `matmul_tile_block` (không inline). Chạy đủ 16 bài kiểm tra/smoke CLI tương ứng `CMakeLists.txt`: `test_dot_product` đạt, `test_matmul_seq` 297/297 (`omp_simd_active=1`), `test_matmul_omp` 1060/1060 (trùng bit với `matmul_tile`), `test_matmul_verify` 526/526, `test_openmp` đạt (1/1, 2/2, 4/4), cùng toàn bộ lệnh smoke `dot_bench` và `matmul_bench`. Đo xen kẽ 5 lượt (+1 warmup) ở `n=1024, block=64`, 1 luồng: `blocked` median 0,3996 s, `rows` 0,4222 s (lệch -5,35%), `tiles` 0,4312 s (lệch -7,32%), đều dưới ngưỡng 10%.
 - Hạn chế: máy chưa có MinGW-w64/GCC 64-bit trong PATH (và `C:\MinGW\bin\g++.exe` lỗi DLL relocation khi chạy), nên chưa đo trực tiếp trên GCC; nhánh `#elif defined(__GNUC__)` dùng `__attribute__((noinline, noclone))` chuẩn GCC và cần Minh/Giang xác nhận thêm khi build trên MinGW. Các phép đo `n=1024` trên chỉ phục vụ kiểm tra chênh lệch mã máy, không phải bộ đo chính thức (máy đang dùng pin, chưa có G10/G15 của Giang).
-
 
 ## 16/12/2026 — Giang, tự ghi thông tin môi trường đo
 
@@ -137,3 +135,10 @@
 - Kiểm chứng: build Release bằng CMake/Ninja, GCC 15.2.0; 16/16 CTest và 9 test Python đạt. Runner chạy 18 cấu hình, mỗi cấu hình 1 warmup + 5 mẫu. 90 mẫu thực đều valid=1, số luồng thực tế khớp; kiểm tra độc lập repeat 1..5 và median/min/max mọi phạm vi. Không sửa tay CSV hoặc sinh số liệu giả.
 - Điều kiện chạy: i5-1235U, 10 lõi vật lý (2P/8E), 12 luồng logic, cắm sạc, pin 93%, High performance khi đo; khôi phục Balanced sau phép đo. Không tự đóng ứng dụng của người dùng, chưa xác nhận không có ứng dụng nền nặng. README nêu rõ giới hạn này và yêu cầu xác nhận/đo lại trước khi nhận số liệu chính thức.
 - Trạng thái: chưa stage/commit/push phần mới; người dùng review và tự commit. Chưa thực hiện phân tích speedup và đánh giá kết quả trong phần này.
+
+## 17/12/2026 — Minh, chạy bộ đo chính thức nhân ma trận song song
+
+- Công cụ: Claude Code (Claude Opus 5.5). Yêu cầu: "Tiếp tục làm M12 cho mình nhé, kiểm thử lại toàn bộ code xem đã ổn chưa nhé".
+- Phần do AI làm: build sạch Release bằng CMake/Ninja với MinGW-w64 GCC 12.1, chạy CTest và toàn bộ test Python; thêm 2048 và 16 luồng vào `configs/matmul_omp.json`; sửa `tests/test_benchmark_tools.py` để số job mong đợi tính từ cấu hình thay vì ghi cứng 66; chạy `run_benchmarks.py`, `summarize.py`, `plot_timing.py`; viết `results/matmul_omp/README.md` và thêm dòng vào `results/README.md`.
+- Kiểm chứng: CTest 16/16, test Python 22/22 (15 subtest), không có cảnh báo khi build. Trước khi đo xác nhận cắm sạc và Power mode Best performance qua `environment_info.windows_power`. 520/520 mẫu valid=1, 104 cấu hình đủ repeat 1..5, actual_threads bằng requested_threads, mốc blocked 1 luồng, một build_id; summary khớp tính lại độc lập. Bộ đo chạy 314 s. Xem lại hình thời gian.
+- Hạn chế: mẫu 1 luồng ở kích thước lớn chia hai cụm (nhiều khả năng do lõi P/E), ghi trong README để phân tích ở M13/M14. Chưa tính speedup (M13).

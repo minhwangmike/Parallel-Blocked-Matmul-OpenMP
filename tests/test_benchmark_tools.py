@@ -82,7 +82,8 @@ class BenchmarkToolsTest(unittest.TestCase):
         baselines = [j for j in jobs if j['algorithm'] == 'blocked']
         self.assertEqual(len(baselines), len(config['sizes'])*len(config['blocks']))
         self.assertTrue(all(j['requested_threads']==1 and j['simd']=='default' for j in baselines))
-        self.assertEqual(len(jobs), 66)
+        grid = len(config['sizes'])*len(config['blocks'])
+        self.assertEqual(len(jobs), grid + len(config['algorithms'])*grid*len(config['threads']))
 
     def test_shared_csv_without_build_id(self):
         with tempfile.TemporaryDirectory() as directory:
