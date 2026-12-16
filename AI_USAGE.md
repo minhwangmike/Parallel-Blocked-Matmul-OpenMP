@@ -142,3 +142,10 @@
 - Phần do AI làm: build sạch Release bằng CMake/Ninja với MinGW-w64 GCC 12.1, chạy CTest và toàn bộ test Python; thêm 2048 và 16 luồng vào `configs/matmul_omp.json`; sửa `tests/test_benchmark_tools.py` để số job mong đợi tính từ cấu hình thay vì ghi cứng 66; chạy `run_benchmarks.py`, `summarize.py`, `plot_timing.py`; viết `results/matmul_omp/README.md` và thêm dòng vào `results/README.md`.
 - Kiểm chứng: CTest 16/16, test Python 22/22 (15 subtest), không có cảnh báo khi build. Trước khi đo xác nhận cắm sạc và Power mode Best performance qua `environment_info.windows_power`. 520/520 mẫu valid=1, 104 cấu hình đủ repeat 1..5, actual_threads bằng requested_threads, mốc blocked 1 luồng, một build_id; summary khớp tính lại độc lập. Bộ đo chạy 314 s. Xem lại hình thời gian.
 - Hạn chế: mẫu 1 luồng ở kích thước lớn chia hai cụm (nhiều khả năng do lõi P/E), ghi trong README để phân tích ở M13/M14. Chưa tính speedup (M13).
+
+## 17/12/2026 — Minh, tính speedup và efficiency cho nhân ma trận song song
+
+- Công cụ: Claude Code (Claude Opus 5.5). Yêu cầu: "Làm M13 cho mình nhé, thực hiện đúng quy trình, sau đó kiểm tra lại thật cẩn thận giúp mình".
+- Phần do AI làm: chạy `scripts/scaling.py` trên `results/matmul_omp/matmul_omp_raw.csv` sinh `matmul_omp_scaling.csv` và hai hình rows/tiles; viết mục M13 trong `results/matmul_omp/README.md`. Không sửa code hay số liệu gốc.
+- Kiểm chứng: tính lại độc lập 960 giá trị (speedup, efficiency, median, mốc, so với 1 luồng; compute_s và total_s), sai lệch tương đối tối đa 4,3e-9; đủ 96 dòng; median khớp summary. Xem lại hai hình. Ghim tiến trình 1 luồng vào lõi P (CPU 0, 6) và lõi E (CPU 8, 15) ở n=1024 block 64: cùng loại lõi thì blocked, rows, tiles chênh ≤ 5%, lõi E chậm hơn khoảng 1,65 lần, giải thích speedup 1 luồng lệch khỏi 1 và efficiency vượt 1. Tính thêm speedup theo min để kiểm tra độ nhạy.
+- Hạn chế: mốc 1 luồng không ghim lõi nên median ở 512 dao động mạnh; kết luận chính dựa trên 1024 và 2048. Phép đo ghim lõi chỉ dùng để kiểm chứng, không thay số liệu chính thức.

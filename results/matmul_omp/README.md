@@ -12,6 +12,8 @@ Chạy ngày 17/12/2026 trên một máy, một binary Release build từ `main`
 | `matmul_omp_raw.environment.json` | Cấu hình, compiler, flags, SHA256 binary, CPU/RAM/lõi, nguồn, OpenMP/libgomp |
 | `matmul_omp_summary.csv` | 104 cấu hình, median/min/max cho init_s, compute_s, io_s, total_s |
 | `matmul_omp_compute.png`, `matmul_omp_total.png` | Median và khoảng min–max của compute_s và total_s |
+| `matmul_omp_scaling.csv` | 96 dòng speedup/efficiency theo compute_s và total_s, so với blocked 1 luồng và với chính phương án ở 1 luồng (M13) |
+| `matmul_omp_scaling_matmul_rows.png`, `matmul_omp_scaling_matmul_tiles.png` | Speedup và efficiency của rows, tiles theo số luồng, mỗi kích thước và block một đường (M13) |
 
 Cấu hình `configs/matmul_omp.json`: rows và tiles, M=K=N 128, 512, 1024, 2048
 (2048 là kích thước lớn), block 32 và 64, 1/2/4/8/12/16 luồng, seed 42, 1 warmup
@@ -35,12 +37,62 @@ thước và block. Mỗi lượt là một tiến trình riêng; thứ tự m�
 - Kiểm chứng kết quả: n ≤ 512 đối chiếu toàn bộ, n ≥ 1024 kiểm tra 8 hàng và Freivalds
   (xem `docs/benchmark.md`); abs_error lớn nhất là 2,9e-12 (n=2048).
 
-## Lưu ý khi phân tích (M13, M14)
+## Speedup và efficiency (M13)
 
-- Mẫu 1 luồng ở kích thước lớn chia hai cụm, ví dụ tiles 2048, block 64:
-  2318/2443/2920/3099/3141 ms; rows 2048, block 32: 2542/2553/2572/3588/4011 ms.
-  Nhiều khả năng do hệ điều hành xếp tiến trình 1 luồng lúc lên lõi P, lúc lên lõi E.
-  Median của mốc và của 1 luồng vì vậy dao động; cần nêu khi giải thích speedup.
+Speedup = median thời gian blocked 1 luồng / median thời gian phương án; efficiency =
+speedup / actual_threads. `speedup_vs_1thread_*` so với chính rows hoặc tiles ở 1 luồng.
+Mọi phép so sánh cùng kích thước và block.
+
+Speedup theo compute_s ở 16 luồng:
+
+| n | block | rows | tiles | efficiency (rows / tiles) |
+| --- | --- | --- | --- | --- |
+| 128 | 32 / 64 | 0,42 / 0,35 | 0,44 / 0,36 | ≤ 0,03 |
+| 512 | 32 / 64 | 8,48 / 3,18 | 7,85 / 4,81 | 0,53 / 0,49 (block 32) |
+| 1024 | 32 / 64 | 5,11 / 6,39 | 5,34 / 5,84 | 0,32–0,40 |
+| 2048 | 32 / 64 | 5,35 / 5,18 | 5,11 / 4,89 | 0,31–0,33 |
+
+- Từ 1024 trở lên, rows và tiles tăng đều theo số luồng và đạt khoảng 5–6,4 lần ở
+  16 luồng; hai cách phân hoạch chênh nhau trong phạm vi nhiễu đo.
+- Kích thước 128 không có lợi từ song song: tốt nhất chỉ 1,08 lần (2–4 luồng) và từ
+  8 luồng trở lên chậm hơn bản tuần tự, vì phần tính chỉ khoảng 0,4 ms, cùng cỡ chi
+  phí tạo và đồng bộ nhóm luồng.
+- Theo total_s, speedup thấp hơn (2048, 16 luồng: 4,4–4,8) vì sinh ma trận đầu vào
+  chạy tuần tự và không đổi theo số luồng.
+
+### Kiểm tra
+
+- 96 dòng = 2 phương án × 4 kích thước × 2 block × 6 mức luồng, mốc đủ 5 mẫu.
+- 960 giá trị (speedup, efficiency, median, mốc, so với 1 luồng; cả compute_s và
+  total_s) khớp tính lại độc lập từ CSV gốc, sai lệch tương đối tối đa 4,3e-9 do CSV
+  làm tròn 9 chữ số; median trong scaling khớp summary.
+- Speedup ở 1 luồng so với blocked lệch khỏi 1 ở vài cấu hình (0,69–1,61). Ghim tiến
+  trình 1 luồng vào từng loại lõi (n=1024, block 64, 3 lượt mỗi ô):
+
+  | Lõi | blocked | rows | tiles |
+  | --- | --- | --- | --- |
+  | P (CPU 0, 6) | 213–226 ms | 219–239 ms | 217–241 ms |
+  | E (CPU 8, 15) | 362–368 ms | 362–376 ms | 363–394 ms |
+
+  Cùng loại lõi thì ba bản chênh nhau ≤ 5% (xác nhận noinline của H10); lõi E chậm
+  hơn lõi P khoảng 1,65 lần. Trong bộ đo, hệ điều hành tự xếp tiến trình 1 luồng nên
+  mẫu chia hai cụm và median rơi vào cụm nào tùy lần chạy.
+- So theo lượt nhanh nhất (min thay median), speedup ở 1 luồng về 0,90–1,06 (trừ 128,
+  block 64: 0,86), và speedup 16 luồng ở 1024, 2048 lệch so với median không quá 10%.
+  Kết luận ở kích thước lớn vì vậy không phụ thuộc cách chọn thống kê.
+- Efficiency theo compute_s vượt 1 ở 10 dòng: 1, 2, 4 luồng của rows và tiles ở 512
+  block 32; 1 luồng ở 1024 block 64 (rows, tiles) và tiles 2048 block 32; rows 1024
+  block 32 ở 2 luồng (1,009). Mốc blocked của các cấu hình này có median rơi vào cụm
+  lõi E (ví dụ blocked 512, block 32: 34,1/38,7/53,5/54,7/58,6 ms) trong khi phương án
+  rơi vào cụm lõi P. Các giá trị này không phải siêu tuyến tính thật.
+
+## Lưu ý khi phân tích (M14)
+
+- Số đo 512 nhạy với cách xếp lõi: speedup 16 luồng của rows là 8,48 ở block 32 nhưng
+  3,18 ở block 64, chủ yếu do mốc. Nên dùng 1024 và 2048 cho kết luận chính và nêu
+  khoảng min–max hoặc cả speedup theo min.
+- Máy có 4 lõi P (8 luồng) và 8 lõi E; từ 8 luồng trở lên công việc chia đều cho lõi
+  E chậm hơn, nên efficiency giảm nhanh sau 4–8 luồng.
 - Kích thước 128 có max/min tới 2,8 lần vì thời gian tính chỉ vài mili giây,
   cùng cỡ chi phí tạo nhóm luồng OpenMP trong compute_s.
 - Biểu đồ thời gian dùng trục tuyến tính nên cấu hình 128 và 512 gần như sát 0.
@@ -55,6 +107,7 @@ python scripts/run_benchmarks.py --config configs/matmul_omp.json --exe build-m1
 python scripts/summarize.py results/matmul_omp/matmul_omp_new_raw.csv --output results/matmul_omp/matmul_omp_new_summary.csv
 python scripts/plot_timing.py results/matmul_omp/matmul_omp_new_summary.csv --output results/matmul_omp/matmul_omp_new_compute.png --metric compute_s
 python scripts/plot_timing.py results/matmul_omp/matmul_omp_new_summary.csv --output results/matmul_omp/matmul_omp_new_total.png --metric total_s
+python scripts/scaling.py results/matmul_omp/matmul_omp_new_raw.csv --output results/matmul_omp/matmul_omp_new_scaling.csv --plot-dir results/matmul_omp
 ```
 
 Toàn bộ bộ đo mất khoảng 5 phút. Trước khi chạy: cắm sạc, chọn Best performance,
