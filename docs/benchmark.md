@@ -202,3 +202,32 @@ mặc định auto. Phần kiểm chứng nằm ngoài total_s. Mã ở src/matm
 Ở chế độ sampled, abs_error là sai số lớn nhất trên các hàng đã đối chiếu đầy đủ.
 Đo trên i7-1260P với tiles, 8 luồng: n=1024 giảm từ 7,2 s xuống 0,3 s mỗi tiến
 trình; n=2048 khoảng 1,3 s, trong đó tính toán khoảng 1,0 s.
+
+## Tự thu thập thông tin môi trường
+
+Runner bổ sung `environment.hardware`, `environment.power`, `environment.openmp`
+trong .environment.json trước warmup, không đưa việc truy vấn vào thời gian đo.
+Trên Windows, hardware ghi tên CPU từ registry, RAM khả dụng cho hệ điều hành
+(ram_bytes, không phải tổng dung lượng thanh RAM vật lý), số lõi vật lý và bảng
+EfficiencyClass từ GetLogicalProcessorInformationEx. Nếu có đúng hai lớp, lớp
+cao được báo performance_cores và lớp thấp efficiency_cores; không tự suy đoán
+P/E khi hệ điều hành không cung cấp phân loại rõ ràng.
+
+Power ghi AC/battery saver, phần trăm pin, active_scheme từ powercfg và GUID chế
+độ nguồn hiệu lực. Đây là ảnh chụp trạng thái trước phép đo, không bảo đảm nguồn
+không đổi giữa lượt chạy. Công cụ chỉ đọc, không tự đổi chế độ nguồn hay cắm sạc.
+
+OpenMP được kiểm tra bằng chương trình probe nhỏ, build bằng --compiler và
+-fopenmp, đặt cạnh binary đo để tìm DLL theo cùng thư mục ứng dụng. Ghi giá trị
+compiler_openmp_macro (_OPENMP), đường dẫn DLL libgomp đang được probe nạp,
+FileVersion/ProductVersion nếu có và SHA256. Đây là thông tin từ probe compiler
+được khai báo, không trích macro compile-time hay danh sách module từ binary
+benchmark; phải dùng compiler thực sự build benchmark và cùng môi trường PATH.
+Các thiết lập tìm DLL tùy biến trong ứng dụng có thể làm runtime khác probe.
+Probe được dọn sau khi thu thông tin. DLL không có version resource được ghi
+version null kèm lý do, không lấy số phiên bản GCC để gán giả cho libgomp.
+
+Nếu nền tảng/API/permission không hỗ trợ, từng phần có `unavailable` hoặc
+`mode_error` giải thích; runner vẫn đo được nhưng cần bổ sung thông tin thiếu
+trước khi chạy bộ chính thức. Hiện thu thập chi tiết tự động hỗ trợ Windows;
+trên nền tảng khác ghi rõ chưa hỗ trợ.

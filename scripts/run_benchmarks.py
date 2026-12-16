@@ -12,6 +12,7 @@ import random
 import subprocess
 
 from bench_common import FIELDS, validate_row
+from environment_info import collect_environment
 
 
 def integers(value, name, minimum=1):
@@ -121,7 +122,9 @@ def main():
         compiler = subprocess.run([args.compiler, '--version'], capture_output=True, text=True, check=True).stdout
     except (OSError, subprocess.CalledProcessError):
         parser.error('Cannot record compiler version; pass --compiler pointing to the actual compiler')
+    environment = collect_environment(args.compiler, exe)
     provenance = dict(binary_sha256=file_hash(exe), compiler=compiler, build_flags=args.build_flags,
+                      openmp_runtime=environment['openmp'],
                       omp_environment={k: v for k, v in os.environ.items() if k.startswith('OMP_')})
     build_id = hashlib.sha256(json.dumps(provenance, sort_keys=True).encode()).hexdigest()[:16]
     metadata = dict(provenance, build_id=build_id, executable=str(exe), config=config, study=args.study,
@@ -129,7 +132,9 @@ def main():
                     timestamp=datetime.datetime.now(datetime.timezone.utc).isoformat(),
                     expected_runs=len(jobs)*repeats,
                     status='running', measured_runs=0,
-                    note='Record physical cores and RAM manually; verify declared build flags.')
+                    environment=environment,
+                    note='Verify declared compiler/build flags. Unavailable fields include reasons; '
+                         'fill them before official measurements. Power is sampled before warmups.')
 
     def save_metadata():
         metadata_path.write_text(json.dumps(metadata, indent=2, ensure_ascii=False), encoding='utf-8')

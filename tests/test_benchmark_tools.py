@@ -6,15 +6,52 @@ import statistics
 import sys
 import tempfile
 import unittest
+import struct
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 from bench_common import FIELDS
 from run_benchmarks import jobs_from_config
 from summarize import summarize
+from environment_info import core_classes, collect_environment, openmp_info
 
 
 class BenchmarkToolsTest(unittest.TestCase):
+    def test_physical_core_classes(self):
+        def core(efficiency):
+            return struct.pack('<II',0,32)+bytes([1,efficiency])+bytes(22)
+        self.assertEqual(core_classes(core(1)*2+core(0)*8),{0:8,1:2})
+        self.assertEqual(core_classes(core(0)*4),{0:4})
+        for data in [b'', b'abc', struct.pack('<II',0,0), struct.pack('<II',0,100)]:
+            with self.assertRaises(ValueError):
+                core_classes(data)
+
+    def test_environment_failures_are_explicit(self):
+        with mock.patch('environment_info.os.name','nt'), \
+             mock.patch('environment_info.windows_hardware',side_effect=OSError('access denied')), \
+             mock.patch('environment_info.windows_power',return_value={'ac_connected':False}), \
+             mock.patch('environment_info.openmp_info',side_effect=ValueError('compiler unavailable')):
+            info=collect_environment('g++',ROOT/'build'/'unused.exe')
+        self.assertIn('access denied',info['hardware']['unavailable'])
+        self.assertFalse(info['power']['ac_connected'])
+        self.assertIn('compiler unavailable',info['openmp']['unavailable'])
+
+    def test_runtime_probe_metadata_and_cleanup(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            dll=root/'libgomp-1.dll'
+            dll.write_bytes(b'test runtime')
+            with mock.patch('environment_info.subprocess.run') as run, \
+                 mock.patch('environment_info.powershell',return_value='{"FileVersion":null,"ProductVersion":null}'):
+                run.side_effect=[mock.Mock(),mock.Mock(stdout='201511\n'+str(dll)+'\n')]
+                info=openmp_info('g++',root/'benchmark.exe')
+            self.assertEqual(info['compiler_openmp_macro'],201511)
+            self.assertEqual(info['libgomp']['path'],str(dll))
+            self.assertEqual(len(info['libgomp']['sha256']),64)
+            self.assertIn('version_note',info['libgomp'])
+            self.assertEqual(list(root.iterdir()),[dll])
+
     def test_vector_jobs(self):
         config = json.loads((ROOT/'configs/dot.json').read_text())
         jobs = jobs_from_config(config)
