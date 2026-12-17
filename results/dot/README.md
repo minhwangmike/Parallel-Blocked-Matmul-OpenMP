@@ -27,8 +27,8 @@ nặng đã được đóng. Cần người đo xác nhận điều kiện này 
 làm kết quả chính thức; nếu máy đang có tác vụ nặng, đo lại với output mới.
 
 GCC 15.2.0, CMake Release -O3 -DNDEBUG -fopenmp; chi tiết môi trường và runtime
-ở file .environment.json. Bộ này chưa tính speedup/efficiency hay đánh giá
-băng thông/Amdahl; đó là bước phân tích tiếp theo.
+ở file .environment.json. Speedup/efficiency được bổ sung bên dưới; đánh giá
+băng thông/Amdahl sẽ thực hiện ở bước phân tích tiếp theo.
 
 ## Tái lập trên máy này
 
@@ -42,3 +42,42 @@ python scripts/plot_timing.py results/dot/dot_new_summary.csv --output results/d
 Đảm bảo cắm sạc, chọn chế độ hiệu năng cao, đóng ứng dụng nặng trước khi chạy.
 Các lệnh runner không tự đổi nguồn. Có thể thay đường dẫn binary bằng build Release
 của bạn; xác nhận lại compiler và flags. Output cũ không bị ghi đè.
+
+## Speedup và efficiency
+
+- dot_scaling.csv: 15 cấu hình omp (3 kích thước × 5 mức thread), ghép mốc seq
+  cùng kích thước, seed, block, SIMD và build_id. Mỗi phương án và mốc có 5 mẫu.
+- dot_scaling_dot_omp.png: 4 ô speedup/efficiency theo compute_s và total_s;
+  trục ngang là số luồng thực tế, có đường lý tưởng và nguồn dot_raw.csv.
+- Công thức: speedup = median(seq)/median(omp); efficiency = speedup/actual_threads.
+  Các cột speedup_vs_1thread_* là so với chính omp 1 luồng, không thay thế mốc seq.
+
+Kiểm tra mốc 1 luồng, lấy trực tiếp từ dot_scaling.csv:
+
+| N | Speedup compute | Speedup total |
+| --- | ---: | ---: |
+| 65536 | 0.628920 | 0.932738 |
+| 1048576 | 1.206304 | 1.013463 |
+| 16777216 | 0.980623 | 0.978752 |
+
+Không thể kết luận speedup 1 luồng đều xấp xỉ 1: ở compute_s, hai kích thước nhỏ
+lệch rõ. Với một luồng, efficiency bằng speedup, nên giá trị 1.206304 cũng
+không có nghĩa hiệu suất phần cứng vượt 100%; đó là tỷ số thời gian giữa hai
+triển khai và có thể chịu tác động của tối ưu mã, chi phí OpenMP và dao động máy.
+Chưa thí nghiệm cô lập nguyên nhân; không sửa số đo để ép về 1. Cần xem độ phân
+tán trong dot_summary.csv và điều kiện ứng dụng nền nêu ở trên trước khi kết luận.
+
+Ngày 17/12/2026: đã tính lại độc lập median từ toàn bộ 90 mẫu, kiểm tra mọi
+speedup/efficiency compute/total trong 15 dòng với sai số làm tròn CSV; tất cả khớp.
+20 bài kiểm thử hiện có của scripts/scaling.py đạt. Không sửa raw CSV, summary
+hoặc script scaling của thành viên khác.
+
+Lệnh tái lập (chọn tên output mới vì script không ghi đè file):
+
+```powershell
+python scripts/scaling.py results/dot/dot_raw.csv --output results/dot/dot_scaling_new.csv --plot-dir results/dot
+```
+
+Ảnh sinh ra có tên dot_scaling_new_dot_omp.png. Dữ liệu đầu vào là CSV gốc,
+không phải dot_summary.csv. Tính scaling kế thừa giới hạn chất lượng dữ liệu đo,
+không thay thế việc xác nhận điều kiện chạy chính thức.

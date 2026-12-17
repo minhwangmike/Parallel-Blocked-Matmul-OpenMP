@@ -188,3 +188,11 @@
 - Kiểm chứng: tính lại độc lập 138 giá trị số (23 dòng × `baseline`/`median`/`speedup` cho cả `compute_s` và `total_s`) từ CSV gốc, sai lệch tương đối tối đa `4,11e-9` (do làm tròn 9 chữ số của CSV); các median khớp `*_summary.csv` (`<= 1e-15`); xác nhận không có cột `efficiency_*`, mọi dòng đủ 5 mẫu và cùng `build_id = 697a210f7d3902b1`. Đã xem trực tiếp cả 4 biểu đồ PNG và chạy lại `tests/test_scaling.py` (20/20 test đạt).
 - Hạn chế: chưa có bài đánh giá chi tiết theo bộ nhớ đệm và biểu đồ tách thời gian `init_s`/`compute_s`/`io_s` (để riêng cho bước đánh giá sau khi công cụ vẽ cột chồng hoàn tất).
 
+
+## 17/12/2026 — Giang, speedup và efficiency tích vô hướng
+
+- Công cụ: OpenAI Codex. Yêu cầu: tiếp tục tính scaling vector theo bảng phân công và hướng dẫn người dùng tự commit bằng tiếng Việt có dấu.
+- Thực hiện: pull main mới nhất, dùng scripts/scaling.py hiện có với results/dot/dot_raw.csv; xuất dot_scaling.csv và dot_scaling_dot_omp.png, bổ sung giải thích/tái lập trong results/dot/README.md. Không sửa thuật toán hay mã của thành viên khác.
+- Kiểm chứng: 20 test scaling đạt. Đối chiếu độc lập median từ 90 mẫu gốc, 15 cấu hình omp, mỗi cấu hình/mốc đủ 5 lượt; mọi speedup/efficiency compute và total khớp trong sai số làm tròn CSV. Đã xem ảnh để kiểm tra trục, chú giải và nguồn dữ liệu.
+- Kết quả kiểm tra mốc 1 luồng: speedup compute khoảng 0.629/1.206/0.981 theo ba kích thước; không khẳng định mọi giá trị đều gần 1. Giữ nguyên số đo và nêu giới hạn; chưa cô lập nguyên nhân khác biệt và chưa xác nhận mọi ứng dụng nền lúc đo đã đóng.
+- Trạng thái: chưa stage/commit/push; người dùng tự review và commit. Thông điệp commit hướng dẫn không có mã hành động.
