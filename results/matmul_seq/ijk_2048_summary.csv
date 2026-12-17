@@ -1,0 +1,2 @@
+build_id,problem,algorithm,m,k,n,seed,block,requested_threads,actual_threads,simd,samples,init_s_median,init_s_min,init_s_max,compute_s_median,compute_s_min,compute_s_max,io_s_median,io_s_min,io_s_max,total_s_median,total_s_min,total_s_max
+697a210f7d3902b1,matmul,ijk,2048,2048,2048,42,0,1,1,default,5,0.0402219,0.0379233,0.0452069,107.5496296,104.4897832,109.8253337,0.0,0.0,0.0,107.5937741,104.5277068,109.864925

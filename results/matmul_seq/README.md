@@ -12,8 +12,10 @@ Chạy ngày 17/12/2026 trên một máy, một binary Release duy nhất build 
 | `block_sweep` | `block_sweep_summary.csv`, `block_sweep_compute.png`, `block_sweep_total.png` | Median, min–max và ảnh thời gian `compute_s`, `total_s` |
 | `simd_pair` | `simd_pair_raw.csv`, `simd_pair_raw.environment.json` | 30 mẫu đo (6 cấu hình: `blocked` block 64, `simd=off|on` × `n=256, 1024, 2048`), không gồm warmup |
 | `simd_pair` | `simd_pair_summary.csv`, `simd_pair_compute.png`, `simd_pair_total.png` | Median, min–max và ảnh thời gian `compute_s`, `total_s` |
+| `ijk_2048` (đo lại riêng) | `ijk_2048_raw.csv`, `ijk_2048_raw.environment.json` | 5 mẫu đo riêng cho `ijk` ở `n = 2048` (1 warmup + 5 lượt, giữ nguyên `loop_order_raw.csv`) |
+| `ijk_2048` (đo lại riêng) | `ijk_2048_summary.csv`, `ijk_2048_compute.png`, `ijk_2048_total.png` | Median, min–max và ảnh thời gian của lần đo riêng `ijk n = 2048` |
 
-Cả ba study dùng chung một `build_id` (`697a210f7d3902b1`), `seed = 42`, `threads = 1`, `1` lượt warmup và `5` lượt đo (`repeat = 1..5`) mỗi cấu hình. Tổng cộng `135` mẫu đo hợp lệ (bỏ `27` lượt warmup). Mỗi lượt là một tiến trình riêng và thứ tự mẫu được trộn theo `seed`.
+Tất cả các lần đo dùng chung một `build_id` (`697a210f7d3902b1`), `seed = 42`, `threads = 1`, `1` lượt warmup và `5` lượt đo (`repeat = 1..5`) mỗi cấu hình. Ba study chính gồm `135` mẫu đo hợp lệ (bỏ `27` warmup), cộng thêm `5` mẫu đo lại riêng `ijk n = 2048` (bỏ `1` warmup) — tổng `140` mẫu. Mỗi lượt là một tiến trình riêng và thứ tự mẫu trong từng study được trộn theo `seed`.
 
 ## Môi trường
 
@@ -29,13 +31,42 @@ Cả ba study dùng chung một `build_id` (`697a210f7d3902b1`), `seed = 42`, `t
 - **Đầy đủ & hợp lệ:** `135/135` dòng `valid = 1`, `actual_threads = 1`, `requested_threads = 1`; đủ `27` cấu hình, mỗi cấu hình đúng 5 lượt `repeat` `1..5`; cả ba file `.environment.json` đều `status = complete` và cùng `build_id = 697a210f7d3902b1`.
 - **Đối chiếu tổng hợp:** tính lại độc lập `median`, `min`, `max` cho cả 4 cột `init_s`, `compute_s`, `io_s`, `total_s` từ CSV gốc khớp toàn bộ với 3 file `*_summary.csv` (sai lệch `<= 1e-15`).
 - **Sai số số thực:** `abs_error` lớn nhất trên toàn bộ 135 mẫu là `2,88186141617075e-12` (tại `loop_order`, `blocked`, `n=2048`, `B=64`, `repeat=5`). Với `n = 256` kiểm chứng toàn bộ (`full`), với `n >= 1024` kiểm chứng 8 hàng + Freivalds (`sampled`) nằm ngoài `total_s`.
-- **Thời gian chạy thực tế:** `simd_pair` `42,8 s`, `block_sweep` `75,2 s`, `loop_order` `531,0 s` (tổng `649,1 s`).
+- **Thời gian chạy thực tế:** `simd_pair` `42,8 s`, `block_sweep` `75,2 s`, `loop_order` `531,0 s` (tổng 3 study `649,1 s`); lần đo lại riêng `ijk_2048` `652,2 s` (`5/5` dòng `valid = 1`, `actual_threads = 1`, `repeat = 1..5`, cùng `build_id = 697a210f7d3902b1`, pin 95%, Best Performance, `status = complete`, summary khớp CSV gốc `<= 1e-15`).
 
-## Ghi chú ban đầu (phân tích chi tiết ở bước tính speedup và đánh giá)
+## Ghi chú quan trọng về độ phân tán và đối chiếu
 
-- Không tự đóng toàn bộ tiến trình nền của người dùng; RAM trống trước khi bắt đầu vào khoảng 6,2 GiB và máy không chạy tác vụ build/test song song trong lúc đo.
-- Ở `loop_order`, `ijk` tại `n = 2048` có độ phân tán rộng giữa 5 lượt (`36,044 s`, `45,798 s`, `86,982 s`, `95,297 s`, `101,411 s`; median `86,982 s`), khả năng cao do lập lịch tiến trình 1 luồng không ghim lõi trên CPU lai P/E kết hợp cache conflict miss mạnh khi bước nhảy cột bằng `2048 * 8 = 16 KiB`. Phần `blocked` và `simd_pair` ở `n = 1024, 2048` ổn định hơn nhiều (ví dụ `block_sweep` `B = 64`, `n = 2048`: `2,008–2,077 s`).
-- Ở `block_sweep` và `loop_order`, cấu hình trùng `blocked` (`B = 64`, `simd = default`) có median chênh nhẹ giữa hai lượt chạy (`2,041 s` so với `2,505 s` ở `n = 2048`); khi tính speedup theo block bằng `scaling.py`, cần truyền `source=block_sweep_raw.csv` theo hướng dẫn trong `docs/benchmark.md` để không trộn mẫu.
+### 1. Độ phân tán của `ijk` ở `n = 2048` và lần đo lại riêng
+
+| Lần đo (`ijk`, `n = 2048`) | 5 mẫu `compute_s` (sắp tăng, s) | Median (s) | Min–Max (s) | `max / min` |
+| --- | --- | ---: | --- | ---: |
+| Trong `loop_order_raw.csv` | `36,044`, `45,798`, `86,982`, `95,297`, `101,411` | `86,982` | `36,044–101,411` | `2,814` |
+| Đo riêng `ijk_2048_raw.csv` | `104,490`, `105,846`, `107,550`, `109,810`, `109,825` | `107,550` | `104,490–109,825` | `1,051` |
+
+- Khi chạy lại riêng `ijk` ở `n = 2048` trong điều kiện cắm sạc, Best Performance và không dùng máy, 5 mẫu gom rất chặt quanh `104,5–109,8 s` (`max/min = 1,051`), khớp với cụm 3 lượt cao trong `loop_order_raw.csv`.
+- **Kiểm tra chẩn đoán ghim lõi** *(1 lượt/ô, chỉ để xác minh nguyên nhân, không thay thế CSV chính thức)*:
+
+  | Loại lõi | `blocked (B=64, n=2048)` | `ijk (n=1024)` | `ijk (n=2048)` |
+  | --- | ---: | ---: | ---: |
+  | Lõi P (`CPU 0`, `EfficiencyClass=1`) | `2,086 s` | `3,510 s` | `91,421 s` |
+  | Lõi E (`CPU 12`, `EfficiencyClass=0`) | `3,076 s` | `3,049 s` | `97,002 s` |
+
+  Ở `n = 2048`, `ijk` chạy chậm tương đương nhau trên cả lõi P (`91,4 s`) và lõi E (`97,0 s`, chỉ chênh ~6%), cho thấy nút cổ chai chính là **cache set-conflict miss / TLB** khi duyệt cột ma trận `B` với bước nhảy `2048 × 8 = 16 KiB` chứ không thuần túy do lõi E. Hai mẫu thấp (`36,0 s`, `45,8 s`) trong `loop_order_raw.csv` có thể do trạng thái bộ nhớ đệm / ánh xạ trang vật lý (page coloring) hoặc prefetcher thuận lợi hơn ở hai tiến trình đó.
+- **Hướng xử lý khi tính speedup và đánh giá:**
+  - `ijk_2048_raw.csv` chỉ chứa `n = 2048`, nên khi chạy `scaling.py` cho cả 3 kích thước (`256, 1024, 2048`) sẽ lấy mốc từ `loop_order_raw.csv` và giữ `ijk_2048_raw.csv` làm mốc đối chiếu riêng cho `n = 2048`.
+  - Khi đánh giá ở `n = 2048`, cần báo **cả speedup theo median lẫn theo min** của `loop_order_raw.csv` (ví dụ `blocked(64)` so với `ijk`: `34,73×` theo median, `15,10×` theo min) **kèm đối chiếu với `ijk_2048_raw.csv`** (`42,94×` theo median, `43,79×` theo min), giải thích rõ lõi P/E và xung đột cache bước `16 KiB`.
+
+### 2. Chênh lệch ~23% giữa hai lần đo `blocked (B = 64, n = 2048)`
+
+- Trong `loop_order_raw.csv`, `blocked (B = 64, n = 2048)` có median `2,505 s` (`2,386–2,755 s`); trong `block_sweep_raw.csv`, cùng cấu hình có median `2,041 s` (`2,008–2,077 s`) — chênh **`+22,7%`** (~23%).
+- Nguyên nhân khả dĩ: `loop_order` chạy liên tục `531 s` làm máy ấm lên (giảm xung boost) kết hợp với việc hệ điều hành lập lịch tiến trình 1 luồng không ghim lõi trên CPU lai P/E (qua phép ghim lõi trên, `blocked 2048` chạy trên lõi E chậm hơn lõi P `1,47×`: `3,076 s` so với `2,086 s`).
+- **Quy tắc dùng số liệu:**
+  - Khi tính speedup theo block bằng `scripts/scaling.py`, bắt buộc truyền `source=block_sweep_raw.csv` (để tránh báo lỗi trùng mẫu với `loop_order_raw.csv`).
+  - Khi so sánh trực tiếp các kích thước block (`16, 32, 64, 128`) với nhau, **chỉ sử dụng số liệu trong `block_sweep_raw.csv` / `block_sweep_summary.csv`**.
+
+### 3. Lưu ý khác máy và khác trình biên dịch
+
+- Bộ đo ma trận tuần tự này chạy trên **Intel Core i9-13900H** với **GCC 16.2.0**, **khác máy và khác trình biên dịch** với phần ma trận song song (`results/matmul_omp/`: Intel Core i7-1260P, GCC `12.1.0`) và phần tích vô hướng (`results/dot/`: Intel Core i5-1235U, GCC `15.2.0`).
+- **Không so sánh trực tiếp thời gian chạy tuyệt đối (giây) giữa các phần**; mọi so sánh speedup phải nằm trong cùng một máy và cùng `build_id`.
 - Các file speedup và bài đánh giá chi tiết (kèm biểu đồ tách thời gian `init_s`/`compute_s`/`io_s`) sẽ được bổ sung ở hai bước kế tiếp.
 
 ## Tái lập
