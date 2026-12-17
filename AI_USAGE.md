@@ -196,3 +196,11 @@
 - Kiểm chứng: 20 test scaling đạt. Đối chiếu độc lập median từ 90 mẫu gốc, 15 cấu hình omp, mỗi cấu hình/mốc đủ 5 lượt; mọi speedup/efficiency compute và total khớp trong sai số làm tròn CSV. Đã xem ảnh để kiểm tra trục, chú giải và nguồn dữ liệu.
 - Kết quả kiểm tra mốc 1 luồng: speedup compute khoảng 0.629/1.206/0.981 theo ba kích thước; không khẳng định mọi giá trị đều gần 1. Giữ nguyên số đo và nêu giới hạn; chưa cô lập nguyên nhân khác biệt và chưa xác nhận mọi ứng dụng nền lúc đo đã đóng.
 - Trạng thái: chưa stage/commit/push; người dùng tự review và commit. Thông điệp commit hướng dẫn không có mã hành động.
+
+## 17/12/2026 — Giang, biểu đồ tách thời gian
+
+- Công cụ: OpenAI Codex. Yêu cầu: thêm công cụ cột chồng median khởi tạo/tính toán/I/O, giữ nguyên chế độ vẽ cũ và kiểm thử trước khi làm đánh giá.
+- Thực hiện: scripts/plot_timing.py thêm --mode stacked, hàm kiểm tra dữ liệu và dấu median total độc lập; bổ sung tests/test_benchmark_tools.py; tạo ảnh cho summary vector/ma trận verification và bộ vector hiện tại. Giữ nguyên CSV gốc/tổng hợp và script thành viên khác.
+- Kiểm chứng: 11 kiểm thử Python đạt, gồm ảnh PNG từ CLI ở cả chế độ mặc định và stacked, ca zero, NaN/Inf/âm và trường hợp tổng median khác median tổng. Đã tạo ba ảnh; khoảng lệch tương đối tối đa 5.24%, 6.27%, 5.78% tương ứng vector verification, matrix verification, vector hiện tại. Cảnh báo >5% được giữ để người đọc thấy rõ, không rescale hoặc sửa số liệu.
+- Hạn chế: median không có tính cộng; total_s có overhead. I/O=0 không tạo phần cột có độ rộng. Dữ liệu verification chỉ kiểm tra công cụ, không dùng thay bộ vector hiện tại để đánh giá.
+- Trạng thái: chưa stage/commit/push; người dùng tự review và commit bằng thông điệp tiếng Việt có dấu, không có mã hành động.

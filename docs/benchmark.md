@@ -237,3 +237,26 @@ Nếu nền tảng/API/permission không hỗ trợ, từng phần có `unavaila
 `mode_error` giải thích; runner vẫn đo được nhưng cần bổ sung thông tin thiếu
 trước khi chạy bộ chính thức. Hiện thu thập chi tiết tự động hỗ trợ Windows;
 trên nền tảng khác ghi rõ chưa hỗ trợ.
+
+## Biểu đồ tách thời gian
+
+```powershell
+python scripts/plot_timing.py results/dot/dot_summary.csv --output results/dot/dot_stacked_new.png --mode stacked
+```
+
+Chế độ mặc định `--mode timing` giữ nguyên biểu đồ median và min–max của
+`--metric`. Chế độ `--mode stacked` dùng median init_s, compute_s, io_s làm
+ba phần của mỗi cột ngang; dấu đen là median total_s tính độc lập. Mọi cấu hình
+được giữ riêng theo nhãn kích thước, block, SIMD, thread, seed và build.
+Trong chế độ stacked, --metric không chọn thành phần: cả ba luôn được vẽ.
+
+Công cụ in chênh lệch tương đối lớn nhất giữa tổng các median thành phần và
+median tổng, cảnh báo nếu vượt 5%. Đây là ngưỡng cảnh báo trực quan, không phải
+tiêu chí sai kết quả tính toán. Median không có tính cộng; hơn nữa total_s gồm
+overhead điều phối/đọc đồng hồ, vì vậy không ép rescale cột để khớp total_s.
+Khi io_s=0, chú giải I/O vẫn có nhưng phần cột không có độ rộng.
+
+Kiểm chứng: ảnh trong results/verification từ dữ liệu cũ chỉ kiểm tra công cụ;
+ảnh results/dot/dot_stacked.png dùng đúng bộ số liệu vector hiện tại. Chênh lệch
+lớn nhất lần lượt 5.24% (vector verification), 6.27% (ma trận verification),
+5.78% (vector hiện tại). Cần đọc cả dấu total và CSV trước khi đánh giá.

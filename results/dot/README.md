@@ -81,3 +81,18 @@ python scripts/scaling.py results/dot/dot_raw.csv --output results/dot/dot_scali
 Ảnh sinh ra có tên dot_scaling_new_dot_omp.png. Dữ liệu đầu vào là CSV gốc,
 không phải dot_summary.csv. Tính scaling kế thừa giới hạn chất lượng dữ liệu đo,
 không thay thế việc xác nhận điều kiện chạy chính thức.
+
+## Ảnh tách thời gian
+
+`dot_stacked.png` lấy trực tiếp median init_s, compute_s, io_s trong
+dot_summary.csv, có dấu đen chỉ median total_s. Chênh lệch tương đối lớn nhất
+giữa tổng ba median và median total_s là khoảng 5.78%. Không ép các thành phần
+khớp tổng vì median không có tính cộng và phạm vi tổng có overhead đồng hồ.
+I/O bằng 0 theo thiết kế bài đo; thành phần này vẫn xuất hiện trong chú giải.
+
+```powershell
+python scripts/plot_timing.py results/dot/dot_summary.csv --output results/dot/dot_stacked_new.png --mode stacked
+```
+
+Ảnh cung cấp cơ sở cho phần đánh giá thời gian, chưa thay thế nhận xét băng thông,
+Amdahl hoặc phân tích ảnh hưởng lõi P/E.

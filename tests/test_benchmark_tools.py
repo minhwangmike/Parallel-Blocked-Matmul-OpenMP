@@ -15,9 +15,39 @@ from bench_common import FIELDS
 from run_benchmarks import jobs_from_config
 from summarize import summarize
 from environment_info import core_classes, collect_environment, openmp_info
+from plot_timing import stacked_data
 
 
 class BenchmarkToolsTest(unittest.TestCase):
+    def test_stacked_components(self):
+        row = dict(init_s_median='2',compute_s_median='3',io_s_median='1',total_s_median='6')
+        values, sums, gaps = stacked_data([row])
+        self.assertEqual(sums,[6])
+        self.assertEqual(gaps,[0])
+        # Component medians must not be rescaled to force an additive total.
+        row['total_s_median']='8'
+        values, sums, gaps = stacked_data([row])
+        self.assertEqual(sums,[6])
+        self.assertEqual(gaps,[.25])
+        self.assertEqual(values['compute_s'],[3])
+        zero = {key:'0' for key in row}
+        self.assertEqual(stacked_data([zero])[2],[0])
+        for value in ['nan','inf','-1']:
+            with self.assertRaises(ValueError):
+                stacked_data([dict(row,io_s_median=value)])
+        with self.assertRaises(ValueError):
+            stacked_data([])
+
+    def test_plot_cli_modes(self):
+        import subprocess
+        with tempfile.TemporaryDirectory() as directory:
+            for mode in ['timing','stacked']:
+                target=Path(directory)/(mode+'.png')
+                subprocess.run([sys.executable,str(ROOT/'scripts/plot_timing.py'),
+                                str(ROOT/'results/verification/dot_summary.csv'),
+                                '--output',str(target),'--mode',mode],check=True,capture_output=True)
+                self.assertEqual(target.read_bytes()[:8],b'\x89PNG\r\n\x1a\n')
+
     def test_physical_core_classes(self):
         def core(efficiency):
             return struct.pack('<II',0,32)+bytes([1,efficiency])+bytes(22)
