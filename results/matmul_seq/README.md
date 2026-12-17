@@ -14,6 +14,10 @@ Chạy ngày 17/12/2026 trên một máy, một binary Release duy nhất build 
 | `simd_pair` | `simd_pair_summary.csv`, `simd_pair_compute.png`, `simd_pair_total.png` | Median, min–max và ảnh thời gian `compute_s`, `total_s` |
 | `ijk_2048` (đo lại riêng) | `ijk_2048_raw.csv`, `ijk_2048_raw.environment.json` | 5 mẫu đo riêng cho `ijk` ở `n = 2048` (1 warmup + 5 lượt, giữ nguyên `loop_order_raw.csv`) |
 | `ijk_2048` (đo lại riêng) | `ijk_2048_summary.csv`, `ijk_2048_compute.png`, `ijk_2048_total.png` | Median, min–max và ảnh thời gian của lần đo riêng `ijk n = 2048` |
+| Speedup (`loop_order`) | `loop_order_speedup.csv`, `loop_order_speedup_matmul_speedup_by_size.png` | 6 dòng speedup `ikj` và `blocked` (block 64) so với mốc `ijk` theo kích thước |
+| Speedup (`block_sweep`) | `block_speedup.csv`, `block_speedup_matmul_speedup_by_block.png` | 12 dòng speedup `blocked` (block `16, 32, 64, 128`, nguồn `block_sweep_raw.csv`) so với mốc `ijk` theo block |
+| Speedup (`simd_pair`) | `simd_speedup.csv`, `simd_speedup_matmul_speedup_by_size.png` | 3 dòng speedup `simd=on` so với mốc `simd=off` (`blocked` block 64) theo kích thước |
+| Speedup (`n=2048` đo lại) | `loop_order_2048_rerun_speedup.csv`, `loop_order_2048_rerun_speedup_matmul_speedup_by_size.png` | 2 dòng đối chiếu `ikj` và `blocked` (block 64) ở `n = 2048` với mốc đo lại `ijk_2048_raw.csv` |
 
 Tất cả các lần đo dùng chung một `build_id` (`697a210f7d3902b1`), `seed = 42`, `threads = 1`, `1` lượt warmup và `5` lượt đo (`repeat = 1..5`) mỗi cấu hình. Ba study chính gồm `135` mẫu đo hợp lệ (bỏ `27` warmup), cộng thêm `5` mẫu đo lại riêng `ijk n = 2048` (bỏ `1` warmup) — tổng `140` mẫu. Mỗi lượt là một tiến trình riêng và thứ tự mẫu trong từng study được trộn theo `seed`.
 
@@ -67,7 +71,41 @@ Tất cả các lần đo dùng chung một `build_id` (`697a210f7d3902b1`), `se
 
 - Bộ đo ma trận tuần tự này chạy trên **Intel Core i9-13900H** với **GCC 16.2.0**, **khác máy và khác trình biên dịch** với phần ma trận song song (`results/matmul_omp/`: Intel Core i7-1260P, GCC `12.1.0`) và phần tích vô hướng (`results/dot/`: Intel Core i5-1235U, GCC `15.2.0`).
 - **Không so sánh trực tiếp thời gian chạy tuyệt đối (giây) giữa các phần**; mọi so sánh speedup phải nằm trong cùng một máy và cùng `build_id`.
-- Các file speedup và bài đánh giá chi tiết (kèm biểu đồ tách thời gian `init_s`/`compute_s`/`io_s`) sẽ được bổ sung ở hai bước kế tiếp.
+
+## Speedup các bước tối ưu tuần tự
+
+Tính bằng `scripts/scaling.py` từ CSV gốc (mọi cấu hình đều chạy `1` luồng nên không có cột `efficiency`). Tỉ số `speedup = median(mốc) / median(phương án)`, cùng `seed = 42` và `build_id = 697a210f7d3902b1`.
+
+### 1. Thứ tự vòng lặp (`loop_order_speedup.csv` và `loop_order_2048_rerun_speedup.csv`)
+
+| `n` | Mốc `ijk` | `ikj` (`compute_s` / `total_s`) | `blocked` B=64 (`compute_s` / `total_s`) |
+| ---: | --- | ---: | ---: |
+| 256 | `loop_order_raw.csv` | `2,50×` / `2,26×` | `2,80×` / `2,51×` |
+| 1024 | `loop_order_raw.csv` | `9,12×` / `8,87×` | `9,42×` / `9,18×` |
+| 2048 | `loop_order_raw.csv` (median `86,98 s`) | `23,31×` / `23,04×` | `34,73×` / `34,15×` |
+| 2048 | `ijk_2048_raw.csv` (median `107,55 s`) | `28,82×` / `28,49×` | `42,94×` / `42,22×` |
+
+### 2. Chia block so với `ijk` (`block_speedup.csv`, dùng `source=block_sweep_raw.csv`)
+
+| `n` | `B=16` (`compute` / `total`) | `B=32` (`compute` / `total`) | `B=64` (`compute` / `total`) | `B=128` (`compute` / `total`) |
+| ---: | ---: | ---: | ---: | ---: |
+| 256 | `1,64×` / `1,58×` | `2,75×` / `2,51×` | **`3,24×` / `2,92×`** | `2,75×` / `2,51×` |
+| 1024 | `9,13×` / `8,93×` | `10,95×` / `10,65×` | **`12,03×` / `11,64×`** | `11,65×` / `11,34×` |
+| 2048 | `29,36×` / `29,00×` | `37,22×` / `36,63×` | **`42,62×` / `41,94×`** | `35,61×` / `35,10×` |
+
+### 3. SIMD `on` so với `off` (`simd_speedup.csv`, `blocked` B=64)
+
+| `n` | Median `off` (`compute_s`) | Median `on` (`compute_s`) | Speedup (`compute_s` / `total_s`) |
+| ---: | ---: | ---: | ---: |
+| 256 | `0,0067 s` | `0,0031 s` | `2,16×` / `1,96×` |
+| 1024 | `0,4037 s` | `0,2512 s` | `1,61×` / `1,59×` |
+| 2048 | `3,4343 s` | `1,9936 s` | `1,72×` / `1,71×` |
+
+### Kiểm tra số liệu speedup
+
+- Tổng `23` dòng so sánh (`6 + 12 + 3 + 2`), mọi dòng đều `runs = 5`, `baseline_runs = 5`, `actual_threads = 1`, cùng `build_id = 697a210f7d3902b1`, không có cột `efficiency_*`.
+- Tính lại độc lập `138` giá trị số (`baseline`, `median`, `speedup` cho cả `compute_s` và `total_s`) từ CSV gốc khớp toàn bộ với 4 file speedup (sai lệch tương đối tối đa `4,11e-9` do làm tròn 9 chữ số của CSV); các median khớp `*_summary.csv` (`<= 1e-15`).
+- Đã kiểm tra trực tiếp 4 biểu đồ PNG; bài đánh giá chi tiết theo bộ nhớ đệm và ảnh tách thời gian `init_s`/`compute_s`/`io_s` sẽ được bổ sung ở bước tiếp theo.
 
 ## Tái lập
 
@@ -85,4 +123,9 @@ foreach ($study in @("simd_pair", "block_sweep", "loop_order")) {
     python scripts/plot_timing.py "results/matmul_seq/${study}_new_summary.csv" --output "results/matmul_seq/${study}_new_compute.png" --metric compute_s
     python scripts/plot_timing.py "results/matmul_seq/${study}_new_summary.csv" --output "results/matmul_seq/${study}_new_total.png" --metric total_s
 }
+
+python scripts/scaling.py results/matmul_seq/loop_order_raw.csv --baseline algorithm=ijk --compare algorithm=ikj --compare algorithm=blocked --output results/matmul_seq/loop_order_speedup_new.csv --plot-dir results/matmul_seq
+python scripts/scaling.py results/matmul_seq/simd_pair_raw.csv --baseline algorithm=blocked,simd=off --compare simd=on --output results/matmul_seq/simd_speedup_new.csv --plot-dir results/matmul_seq
+python scripts/scaling.py results/matmul_seq/loop_order_raw.csv results/matmul_seq/block_sweep_raw.csv --baseline algorithm=ijk --compare algorithm=blocked,source=block_sweep_raw.csv --x-axis block --output results/matmul_seq/block_speedup_new.csv --plot-dir results/matmul_seq
+python scripts/scaling.py results/matmul_seq/loop_order_raw.csv results/matmul_seq/ijk_2048_raw.csv --baseline algorithm=ijk,n=2048,source=ijk_2048_raw.csv --compare algorithm=ikj,n=2048 --compare algorithm=blocked,n=2048,source=loop_order_raw.csv --output results/matmul_seq/loop_order_2048_rerun_speedup_new.csv --plot-dir results/matmul_seq
 ```

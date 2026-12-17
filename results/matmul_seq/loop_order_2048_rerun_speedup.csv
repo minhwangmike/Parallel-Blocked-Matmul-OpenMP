@@ -1,0 +1,3 @@
+problem,m,k,n,seed,build_id,baseline_algorithm,baseline_block,baseline_simd,algorithm,block,simd,requested_threads,actual_threads,runs,baseline_runs,baseline_compute_s,median_compute_s,speedup_compute,baseline_total_s,median_total_s,speedup_total
+matmul,2048,2048,2048,42,697a210f7d3902b1,ijk,0,default,blocked,64,default,1,1,5,5,107.54963,2.5045368,42.9419243,107.593774,2.5482902,42.2219471
+matmul,2048,2048,2048,42,697a210f7d3902b1,ijk,0,default,ikj,0,default,1,1,5,5,107.54963,3.7313125,28.8235385,107.593774,3.7767601,28.4883793

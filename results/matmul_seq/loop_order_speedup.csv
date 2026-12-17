@@ -1,0 +1,7 @@
+problem,m,k,n,seed,build_id,baseline_algorithm,baseline_block,baseline_simd,algorithm,block,simd,requested_threads,actual_threads,runs,baseline_runs,baseline_compute_s,median_compute_s,speedup_compute,baseline_total_s,median_total_s,speedup_total
+matmul,256,256,256,42,697a210f7d3902b1,ijk,0,default,blocked,64,default,1,1,5,5,0.0094818,0.0033895,2.79740375,0.0099924,0.0039766,2.51279988
+matmul,256,256,256,42,697a210f7d3902b1,ijk,0,default,ikj,0,default,1,1,5,5,0.0094818,0.0037972,2.49705046,0.0099924,0.0044288,2.25623194
+matmul,1024,1024,1024,42,697a210f7d3902b1,ijk,0,default,blocked,64,default,1,1,5,5,2.8775274,0.3053643,9.42326068,2.8863941,0.314529,9.17687749
+matmul,1024,1024,1024,42,697a210f7d3902b1,ijk,0,default,ikj,0,default,1,1,5,5,2.8775274,0.3156539,9.11608379,2.8863941,0.3255828,8.86531506
+matmul,2048,2048,2048,42,697a210f7d3902b1,ijk,0,default,blocked,64,default,1,1,5,5,86.9818377,2.5045368,34.7297104,87.0227427,2.5482902,34.1494633
+matmul,2048,2048,2048,42,697a210f7d3902b1,ijk,0,default,ikj,0,default,1,1,5,5,86.9818377,3.7313125,23.3113248,87.0227427,3.7767601,23.041639

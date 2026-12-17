@@ -179,3 +179,12 @@
 - Phần do AI làm: thêm m, k, n vào khóa chọn của `--baseline`/`--compare` trong `scripts/scaling.py` (so như số nguyên), cập nhật trợ giúp CLI; thêm 3 test và mở rộng test phân tích khóa trong `tests/test_scaling.py`; thêm lệnh mẫu dùng lần đo lại vào `docs/benchmark.md`.
 - Kiểm chứng: test Python 29 test đạt (19 subtest). Trên dữ liệu `results/matmul_seq`, so `blocked` (loop_order) với `ijk` đo lại ở n=2048 cho speedup 42,94, khớp median tính độc lập và số trong README của Hoàng Anh. Chế độ mặc định cho CSV m09 trùng từng byte. Thử 3 bản cố ý làm hỏng (đọc nhầm cột n/m, k/n, không chuẩn hóa số): đều bị bắt sau khi thêm test ma trận chữ nhật.
 - Hạn chế: không sửa số liệu hay README của Hoàng Anh.
+
+
+## 17/12/2026 — Hoàng Anh, tính speedup các bước tối ưu nhân ma trận tuần tự
+
+- Công cụ: Antigravity. Yêu cầu chính: pull code mới nhất từ `main` (`49e9aaf`, đã bổ sung khóa chọn `m`, `k`, `n` trong `scripts/scaling.py`) và tính speedup tuần tự (`ikj` so với `ijk`, `blocked` so với `ijk` theo từng block, `simd=on` so với `simd=off`, và đối chiếu `n=2048` với `ijk_2048_raw.csv`).
+- Phần hỗ trợ: chạy 4 lệnh `scripts/scaling.py` đúng theo mẫu trong `docs/benchmark.md` (dùng `source=block_sweep_raw.csv` cho `block_speedup.csv` để tránh trùng mẫu và `source=ijk_2048_raw.csv,n=2048` cho bản đối chiếu đo lại `n=2048`), sinh 4 file CSV và 4 biểu đồ PNG trong `results/matmul_seq/`; cập nhật `results/matmul_seq/README.md` và `results/README.md`. Không sửa mã nguồn C++, script hay CSV đo gốc.
+- Kiểm chứng: tính lại độc lập 138 giá trị số (23 dòng × `baseline`/`median`/`speedup` cho cả `compute_s` và `total_s`) từ CSV gốc, sai lệch tương đối tối đa `4,11e-9` (do làm tròn 9 chữ số của CSV); các median khớp `*_summary.csv` (`<= 1e-15`); xác nhận không có cột `efficiency_*`, mọi dòng đủ 5 mẫu và cùng `build_id = 697a210f7d3902b1`. Đã xem trực tiếp cả 4 biểu đồ PNG và chạy lại `tests/test_scaling.py` (20/20 test đạt).
+- Hạn chế: chưa có bài đánh giá chi tiết theo bộ nhớ đệm và biểu đồ tách thời gian `init_s`/`compute_s`/`io_s` (để riêng cho bước đánh giá sau khi công cụ vẽ cột chồng hoàn tất).
+

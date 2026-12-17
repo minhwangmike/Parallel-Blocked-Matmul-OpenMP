@@ -16,4 +16,4 @@ Thư mục m09 chứa lần chạy thử tích hợp ngày 16/12/2026 cho hai b�
 
 Thư mục matmul_omp chứa bộ đo chính thức ngày 17/12/2026 cho hai bản OpenMP rows và tiles (128 đến 2048, 1 đến 16 luồng, mốc blocked); xem results/matmul_omp/README.md. Số liệu trong m09 chỉ còn giá trị kiểm chứng quy trình.
 
-Thư mục matmul_seq chứa bộ đo chính thức ngày 17/12/2026 cho ba study ma trận tuần tự (`loop_order`, `block_sweep`, `simd_pair`; kích thước 256, 1024, 2048; 135 mẫu) và lần đo lại riêng `ijk` ở `n = 2048` (`ijk_2048_*`; 5 mẫu); xem results/matmul_seq/README.md.
+Thư mục matmul_seq chứa bộ đo chính thức ngày 17/12/2026 cho ba study ma trận tuần tự (`loop_order`, `block_sweep`, `simd_pair`; kích thước 256, 1024, 2048; 135 mẫu), lần đo lại riêng `ijk` ở `n = 2048` (`ijk_2048_*`; 5 mẫu) và các bảng/biểu đồ speedup tuần tự (`*_speedup.csv`); xem results/matmul_seq/README.md.
