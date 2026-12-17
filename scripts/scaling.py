@@ -10,8 +10,9 @@ PARALLEL = {"dot": ("omp",), "matmul": ("rows", "tiles")}
 CONFIG_KEYS = ("problem", "m", "k", "n", "seed", "block", "simd", "build_id")
 PAIR_KEYS = ("problem", "m", "k", "n", "seed", "build_id")
 VARIANT_KEYS = ("algorithm", "block", "simd", "requested_threads", "actual_threads")
-SELECTOR_KEYS = ("problem", "algorithm", "block", "simd", "requested_threads", "actual_threads", "source")
-INTEGER_SELECTOR_KEYS = ("block", "requested_threads", "actual_threads")
+SELECTOR_KEYS = ("problem", "algorithm", "m", "k", "n", "block", "simd", "requested_threads", "actual_threads",
+                 "source")
+INTEGER_SELECTOR_KEYS = ("m", "k", "n", "block", "requested_threads", "actual_threads")
 METRICS = ("compute_s", "total_s")
 MIN_RUNS = 5
 SERIES_COLORS = ("#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17")
@@ -564,7 +565,8 @@ def main():
     parser.add_argument("--output", type=Path, required=True, help="CSV kết quả speedup/efficiency")
     parser.add_argument("--plot-dir", type=Path, help="Thư mục lưu biểu đồ; bỏ qua để không vẽ")
     parser.add_argument("--baseline", metavar="KEY=VALUE[,...]",
-                        help="Mốc so sánh, ví dụ algorithm=ijk hoặc algorithm=blocked,simd=off. Khóa: "
+                        help="Mốc so sánh, ví dụ algorithm=ijk, algorithm=blocked,simd=off hoặc "
+                             "algorithm=ijk,n=2048,source=ijk_2048_raw.csv. Khóa: "
                              + ", ".join(SELECTOR_KEYS) + "; source là tên file CSV đầu vào")
     parser.add_argument("--compare", metavar="KEY=VALUE[,...]", action="append",
                         help="Phương án so với mốc, lặp lại để chọn nhiều nhóm, ví dụ --compare algorithm=ikj")

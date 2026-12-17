@@ -171,8 +171,9 @@ hàng dưới efficiency theo median compute_s, các cách phân hoạch và blo
 trục. Trục speedup riêng từng kích thước; trục efficiency chung cho cả hàng.
 
 Để so các phương án tuần tự với nhau, chọn mốc và phương án bằng `khóa=giá trị`
-(khóa: problem, algorithm, block, simd, requested_threads, actual_threads, source;
-source là tên file CSV đầu vào). Mốc và phương án được ghép theo bài toán, M, K, N,
+(khóa: problem, algorithm, m, k, n, block, simd, requested_threads, actual_threads,
+source; source là tên file CSV đầu vào; m, k, n chọn kích thước, ví dụ khi một file
+đo lại chỉ có một kích thước). Mốc và phương án được ghép theo bài toán, M, K, N,
 seed và build; mỗi cấu hình phải có đúng một mốc chạy 1 luồng. Cột efficiency chỉ
 có khi phương án nào đó chạy nhiều luồng. `--x-axis size|block` chọn trục ngang.
 
@@ -180,6 +181,7 @@ có khi phương án nào đó chạy nhiều luồng. `--x-axis size|block` ch�
 python scripts/scaling.py loop_order_raw.csv --baseline algorithm=ijk --compare algorithm=ikj --compare algorithm=blocked --output loop_order_speedup.csv --plot-dir results/matmul_seq
 python scripts/scaling.py simd_pair_raw.csv --baseline algorithm=blocked,simd=off --compare simd=on --output simd_speedup.csv --plot-dir results/matmul_seq
 python scripts/scaling.py loop_order_raw.csv block_sweep_raw.csv --baseline algorithm=ijk --compare algorithm=blocked,source=block_sweep_raw.csv --x-axis block --output block_speedup.csv --plot-dir results/matmul_seq
+python scripts/scaling.py loop_order_raw.csv ijk_2048_raw.csv --baseline algorithm=ijk,n=2048,source=ijk_2048_raw.csv --compare algorithm=ikj,n=2048 --compare algorithm=blocked,n=2048,source=loop_order_raw.csv --output loop_order_2048_rerun_speedup.csv --plot-dir results/matmul_seq
 ```
 
 Hai CSV cùng đo một cấu hình (như blocked block=64 ở loop_order và block_sweep) bị

@@ -149,10 +149,54 @@ class ScalingTest(unittest.TestCase):
             with self.subTest(message), self.assertRaisesRegex(ValueError, message):
                 self.compare([path], baseline, compare)
 
+    def test_size_selector_uses_a_rerun_as_baseline_for_one_size(self):
+        loop = self.raw("loop.csv", [row for size, ijk, blocked in ((256, 8.0, 1.0), (2048, 90.0, 2.0))
+                                     for row in series("ijk", size, [ijk] * 5)
+                                     + series("blocked", size, [blocked] * 5, block=64)])
+        rerun = self.raw("rerun.csv", series("ijk", 2048, [100.0] * 5))
+        with self.assertRaisesRegex(ValueError, "missing baseline for: problem=matmul, m=256"):
+            self.compare([loop, rerun], "algorithm=ijk,source=rerun.csv", "algorithm=blocked")
+        results, _, _ = self.compare([loop, rerun], "algorithm=ijk,n=2048,source=rerun.csv",
+                                     "algorithm=blocked,n=2048")
+        self.assertEqual([(r["m"], r["speedup_compute"]) for r in results], [("2048", 50.0)])
+        results, _, _ = self.compare([loop, rerun], "algorithm=ijk,source=loop.csv", "algorithm=blocked")
+        self.assertEqual([(r["m"], r["speedup_compute"]) for r in results], [("256", 8.0), ("2048", 45.0)])
+        results, _, _ = self.compare([loop], "algorithm=ijk,m=256,k=256", "algorithm=blocked,n=256")
+        self.assertEqual([r["m"] for r in results], ["256"])
+
+    def test_size_selector_reads_each_dimension(self):
+        def shaped(algorithm, m, k, n, value, **options):
+            return [dict(row, m=m, k=k, n=n) for row in series(algorithm, 0, [value] * 5, **options)]
+        shapes = ((64, 32, 16, 8.0), (16, 64, 32, 4.0), (32, 16, 64, 2.0))
+        path = self.raw("shapes.csv", [row for m, k, n, value in shapes
+                                       for row in shaped("ijk", m, k, n, 16.0) + shaped("ikj", m, k, n, value)])
+        for key, value, expected in (("m", 64, (64, 32, 16)), ("k", 64, (16, 64, 32)), ("n", 64, (32, 16, 64))):
+            with self.subTest(key):
+                results, _, _ = self.compare([path], f"algorithm=ijk,{key}={value}", f"algorithm=ikj,{key}={value}")
+                self.assertEqual([(int(r["m"]), int(r["k"]), int(r["n"])) for r in results], [expected])
+
+    def test_size_selector_on_sequential_rerun_data(self):
+        folder = ROOT / "results" / "matmul_seq"
+        loop, rerun = folder / "loop_order_raw.csv", folder / "ijk_2048_raw.csv"
+        if not rerun.exists():
+            self.skipTest("results/matmul_seq/ijk_2048_raw.csv not present")
+
+        def median(path, algorithm):
+            with path.open(newline="", encoding="utf-8") as handle:
+                return statistics.median(float(r["compute_s"]) for r in csv.DictReader(handle)
+                                         if r["algorithm"] == algorithm and r["n"] == "2048")
+        results, warnings, _ = self.compare([loop, rerun], "algorithm=ijk,n=2048,source=ijk_2048_raw.csv",
+                                            "algorithm=blocked,n=2048,source=loop_order_raw.csv")
+        self.assertEqual(warnings, [])
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0]["speedup_compute"], median(rerun, "ijk") / median(loop, "blocked"))
+
     def test_selector_parsing(self):
         self.assertEqual(selector(" algorithm = blocked , block=064 "), {"algorithm": "blocked", "block": "64"})
+        self.assertEqual(selector("m=1024,k=0512,n=2048"), {"m": "1024", "k": "512", "n": "2048"})
         for text, message in (("algorithm", "key=value"), ("speed=1", "unknown selector key"),
-                              ("block=x", "integer"), ("algorithm=ijk,algorithm=ikj", "repeated"),
+                              ("block=x", "integer"), ("n=2k", "integer"),
+                              ("algorithm=ijk,algorithm=ikj", "repeated"),
                               ("algorithm=", "key=value")):
             with self.subTest(text), self.assertRaisesRegex(ValueError, message):
                 selector(text)

@@ -172,3 +172,10 @@
 - Kiểm chứng: `5/5` mẫu `valid = 1`, `actual_threads = 1`, `repeat = 1..5`, cùng `build_id = 697a210f7d3902b1`, pin 95%, Best Performance (`ded574b5-45a0-4f42-8737-46345c09c238`), thời gian chạy `652,2 s`, summary khớp CSV gốc (`<= 1e-15`). Năm mẫu gom chặt `104,490–109,825 s` (median `107,550 s`, `max/min = 1,051`, giảm mạnh so với `2,814` của lần trước). Phép ghim lõi cho thấy `ijk 2048` chậm tương đương trên cả lõi P (`91,421 s`) và lõi E (`97,002 s`), trong khi `blocked(64) 2048` nhanh hơn `1,47×` trên lõi P (`2,086 s` so với `3,076 s`). Đã xem trực tiếp `ijk_2048_compute.png`.
 
 
+
+## 17/12/2026 — Minh, chọn kích thước trong scaling.py
+
+- Công cụ: Claude Code (Claude Opus 5.5). Yêu cầu: "Sửa scaling.py thêm khóa m, k, n cho mình nhé", sau khi rà soát H11 cho thấy không dùng được `ijk_2048_raw.csv` làm mốc riêng cho n=2048.
+- Phần do AI làm: thêm m, k, n vào khóa chọn của `--baseline`/`--compare` trong `scripts/scaling.py` (so như số nguyên), cập nhật trợ giúp CLI; thêm 3 test và mở rộng test phân tích khóa trong `tests/test_scaling.py`; thêm lệnh mẫu dùng lần đo lại vào `docs/benchmark.md`.
+- Kiểm chứng: test Python 29 test đạt (19 subtest). Trên dữ liệu `results/matmul_seq`, so `blocked` (loop_order) với `ijk` đo lại ở n=2048 cho speedup 42,94, khớp median tính độc lập và số trong README của Hoàng Anh. Chế độ mặc định cho CSV m09 trùng từng byte. Thử 3 bản cố ý làm hỏng (đọc nhầm cột n/m, k/n, không chuẩn hóa số): đều bị bắt sau khi thêm test ma trận chữ nhật.
+- Hạn chế: không sửa số liệu hay README của Hoàng Anh.
