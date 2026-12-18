@@ -204,3 +204,11 @@
 - Kiểm chứng: 11 kiểm thử Python đạt, gồm ảnh PNG từ CLI ở cả chế độ mặc định và stacked, ca zero, NaN/Inf/âm và trường hợp tổng median khác median tổng. Đã tạo ba ảnh; khoảng lệch tương đối tối đa 5.24%, 6.27%, 5.78% tương ứng vector verification, matrix verification, vector hiện tại. Cảnh báo >5% được giữ để người đọc thấy rõ, không rescale hoặc sửa số liệu.
 - Hạn chế: median không có tính cộng; total_s có overhead. I/O=0 không tạo phần cột có độ rộng. Dữ liệu verification chỉ kiểm tra công cụ, không dùng thay bộ vector hiện tại để đánh giá.
 - Trạng thái: chưa stage/commit/push; người dùng tự review và commit bằng thông điệp tiếng Việt có dấu, không có mã hành động.
+
+## 18/12/2026 — Giang, đánh giá tích vô hướng và PCAM
+
+- Công cụ: OpenAI Codex. Yêu cầu: hoàn thiện đánh giá kết quả tích vô hướng và thiết kế PCAM, hướng dẫn người dùng tự commit với tên tiếng Việt có dấu, không có mã công việc.
+- Phần hỗ trợ: results/dot/README.md bổ sung bảng 18 cấu hình median/min–max từ dot_summary.csv, ảnh, môi trường, phân tích compute/total, chi phí OpenMP, băng thông hiệu dụng, Amdahl và khả năng ảnh hưởng P/E; docs/pcam.md mô tả Partitioning, Communication, Agglomeration, Mapping theo src/dot_product.cpp.
+- Kiểm chứng: đối chiếu bảng và các tỷ số với CSV gốc/tổng hợp/scaling; kiểm tra liên kết nội bộ. Dùng số đo hiện có, không chỉnh raw/summary/scaling, không chạy lại hoặc tạo số liệu. Băng thông hiệu dụng và giới hạn Amdahl là phép tính từ số liệu có nêu công thức, không nhận là phép đo counter hoặc serial fraction thực.
+- Giới hạn: dữ liệu chưa xác nhận mọi ứng dụng nền nặng được đóng; khoảng min–max chồng lấn, speedup 1 luồng lệch 1 được giữ. Không khẳng định DRAM bão hòa hoặc quy thay đổi hiệu năng trực tiếp cho P/E khi chưa kiểm tra affinity/counter. Phần PCAM ma trận dành cho thành viên phụ trách.
+- Trạng thái: chỉ sửa tài liệu, chưa stage/commit/push; người dùng review và tự commit.
