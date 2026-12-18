@@ -1,6 +1,10 @@
 # Bộ đo tích vô hướng
 
-Chạy ngày 16/12/2026 trên một máy, binary Release từ main hiện tại.
+Chạy ngày 16/12/2026 trên một máy, binary Release build từ main lúc đó (trước commit
+7844084). `dot_omp` khi đo còn dùng `single` và barrier ngầm cuối `for`; mã này được lưu
+tại [results/dot_recheck/control_dot_product.cpp](../dot_recheck/control_dot_product.cpp).
+Main hiện dùng `master` + `nowait`; số đo đối chứng với mã mới nằm ở
+[results/dot_recheck/README.md](../dot_recheck/README.md). Các tệp trong thư mục này giữ nguyên.
 
 ## Dữ liệu bàn giao
 

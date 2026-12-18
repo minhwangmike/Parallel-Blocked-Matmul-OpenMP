@@ -6,7 +6,6 @@ from pathlib import Path
 
 
 def stacked_data(rows):
-    """Preserve component medians; their sum need not equal median(total)."""
     if not rows:
         raise ValueError('No summary rows')
     columns = ['init_s', 'compute_s', 'io_s', 'total_s']

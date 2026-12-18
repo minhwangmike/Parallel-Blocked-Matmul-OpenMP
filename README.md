@@ -153,4 +153,4 @@ python scripts/scaling.py results/repeated_new_raw.csv --output results/repeated
 Ở chế độ này setup được ghi riêng, total_s là mỗi lần gọi sau khởi tạo/warmup.
 Đọc docs/benchmark.md trước khi so với total_s của chế độ process.
 Xem results/dot_recheck/README.md cho dữ liệu đo lại và đối chứng đồng bộ cũ/mới.
-Kiểm tra CLI bổ sung: `python tests/test_dot_bench_cli.py build/verification/dot_bench.exe`.
+Kiểm tra CLI bổ sung chạy trong CTest với tên `dot_bench_cli` khi CMake tìm thấy Python. Chạy riêng bằng `python tests/test_dot_bench_cli.py build/verification/dot_bench.exe`, hoặc đặt biến môi trường `DOT_BENCH_EXE` trỏ tới `dot_bench.exe` rồi chạy `python -m pytest tests`. Không có đường dẫn này thì test được bỏ qua.

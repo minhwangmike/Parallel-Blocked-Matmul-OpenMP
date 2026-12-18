@@ -20,6 +20,11 @@ optimized_process_total.png vẽ thời gian tương ứng. Metadata chứa SHA2
 flags, protocol/build_id, nguồn điện, CPU/RAM và runtime probe. Không gộp các
 build_id hoặc protocol để tính tỷ số. Mỗi speedup dùng seq của chính bộ đó.
 
+build_id 560737cc14976804 của optimized_process được tính khi runner còn đưa
+measurement_mode vào build_id ở cả chế độ process. Runner hiện chỉ đưa vào ở chế độ
+repeated, nên chạy lại cùng binary ở chế độ process sẽ cho build_id khác. Hai bộ
+repeated không đổi.
+
 ## Thời gian tính toán đối chứng
 
 Đơn vị ms, median từ các file *_summary.csv. Không lấy giá trị tốt nhất trong các lượt.

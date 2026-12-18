@@ -60,7 +60,10 @@ các mức đã thử nhưng khoảng thời gian chồng lấn, còn total tố
 - [Chương trình đo](../apps/dot_bench.cpp): init/compute/total tách biệt;
   kiểm tra tham chiếu và xuất CSV ngoài vùng đo.
 - [Kết quả và đánh giá](../results/dot/README.md): bảng median/min–max,
-  speedup/efficiency và giới hạn phép đo.
+  speedup/efficiency và giới hạn phép đo. Bộ này đo với mã đồng bộ cũ
+  (`single` và barrier cuối `for`).
+- [Đối chứng sau tối ưu đồng bộ](../results/dot_recheck/README.md): số đo với
+  mã `master` + `nowait` mô tả ở trên.
 
 Tài liệu này chỉ bổ sung thiết kế tích vô hướng; phần thiết kế ma trận do các
 thành viên phụ trách ma trận tiếp tục ghép vào cùng tài liệu.

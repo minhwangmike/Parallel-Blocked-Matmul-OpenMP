@@ -1,0 +1,9 @@
+{
+  "problem": "matmul",
+  "algorithms": ["ijk"],
+  "sizes": [2048],
+  "threads": [1],
+  "seed": 42,
+  "warmups": 1,
+  "repeats": 5
+}

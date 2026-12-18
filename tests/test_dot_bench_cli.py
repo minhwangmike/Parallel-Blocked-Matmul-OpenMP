@@ -1,15 +1,21 @@
-"""Validate both measurement protocols against the built CLI."""
 import csv
 import io
 import math
+import os
 from pathlib import Path
 import subprocess
 import sys
 import unittest
 
-EXE = Path(sys.argv.pop(1)).resolve()
+if __name__ == '__main__' and len(sys.argv) > 1 and not sys.argv[1].startswith('-'):
+    EXE = Path(sys.argv.pop(1)).resolve()
+elif os.environ.get('DOT_BENCH_EXE'):
+    EXE = Path(os.environ['DOT_BENCH_EXE']).resolve()
+else:
+    EXE = None
 
 
+@unittest.skipIf(EXE is None, 'Set DOT_BENCH_EXE or pass the dot_bench path')
 class DotBenchCliTest(unittest.TestCase):
     def test_protocols(self):
         for algorithm, threads in [('seq',1),('omp',1),('omp',4)]:

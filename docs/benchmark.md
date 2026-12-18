@@ -290,8 +290,9 @@ warmup, kiểm chứng và I/O nên không thể đọc từ một total_s repea
 
 Runner repeated chỉ hỗ trợ vector; một tiến trình/cấu hình trả đúng repeats mẫu
 và repeat liên tục; cấu hình được xáo trộn nhưng không thể xáo trộn mẫu giữa các
-cấu hình như process. Metadata/build_id bao gồm measurement_mode để thống kê và
-scaling không gộp hai protocol. Mỗi bộ phải có mốc seq cùng chế độ và cùng build.
+cấu hình như process. Metadata luôn ghi measurement_mode. build_id chỉ thêm
+measurement_mode khi chạy repeated, nên thống kê và scaling không gộp hai protocol,
+còn build_id của process giữ công thức cũ và ghép được với dữ liệu đo trước đó. Mỗi bộ phải có mốc seq cùng chế độ và cùng build.
 Giữ riêng CSV cho hai chế độ. Các mẫu lặp liên tiếp cùng tiến trình có tương quan,
 5 mẫu không phải 5 lần khởi động độc lập; không diễn giải như khoảng tin cậy.
 

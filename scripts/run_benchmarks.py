@@ -5,6 +5,7 @@ import hashlib
 import io
 import itertools
 import json
+import math
 import os
 from pathlib import Path
 import platform
@@ -92,6 +93,11 @@ def file_hash(path):
     return digest.hexdigest()
 
 
+def build_identity(provenance, mode):
+    identity = dict(provenance, measurement_mode=mode) if mode == 'repeated' else dict(provenance)
+    return hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()[:16]
+
+
 def main():
     parser = argparse.ArgumentParser(__doc__)
     parser.add_argument('--config', required=True, type=Path)
@@ -128,10 +134,9 @@ def main():
         parser.error('Cannot record compiler version; pass --compiler pointing to the actual compiler')
     environment = collect_environment(args.compiler, exe)
     provenance = dict(binary_sha256=file_hash(exe), compiler=compiler, build_flags=args.build_flags,
-                      measurement_mode=args.mode,
                       openmp_runtime=environment['openmp'],
                       omp_environment={k: v for k, v in os.environ.items() if k.startswith('OMP_')})
-    build_id = hashlib.sha256(json.dumps(provenance, sort_keys=True).encode()).hexdigest()[:16]
+    build_id = build_identity(provenance, args.mode)
     metadata = dict(provenance, build_id=build_id, executable=str(exe), config=config, study=args.study,
                     platform=platform.platform(), cpu=platform.processor(), logical_cpus=os.cpu_count(),
                     timestamp=datetime.datetime.now(datetime.timezone.utc).isoformat(),
@@ -168,7 +173,6 @@ def main():
             if any(row[key] != str(value) for key, value in job.items()) or row['repeat'] != str(repeat+index):
                 raise ValueError('Sample configuration does not match requested job')
             if batch:
-                import math
                 if row['measurement_mode'] != 'repeated' or not math.isfinite(float(row['setup_s'])) or float(row['setup_s'])<0:
                     raise ValueError('Invalid repeated sample metadata')
         return [dict(row, build_id=build_id) for row in rows]
@@ -182,7 +186,7 @@ def main():
             if args.mode == 'process':
                 for job in jobs:
                     for _ in range(warmups):
-                        run(job, 1)  # Discard warmups, including their repeat IDs.
+                        run(job, 1)
             samples = ([(job,1) for job in jobs] if args.mode == 'repeated' else
                        [(job, repeat) for repeat in range(1, repeats+1) for job in jobs])
             random.Random(config.get('seed', 42)).shuffle(samples)

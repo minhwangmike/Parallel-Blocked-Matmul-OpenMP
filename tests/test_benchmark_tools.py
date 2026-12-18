@@ -12,13 +12,31 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 from bench_common import FIELDS
-from run_benchmarks import jobs_from_config
+from run_benchmarks import build_identity, jobs_from_config
 from summarize import summarize
 from environment_info import core_classes, collect_environment, openmp_info
 from plot_timing import stacked_data
 
 
 class BenchmarkToolsTest(unittest.TestCase):
+    def test_build_identity_matches_recorded_runs(self):
+        keys = ('binary_sha256', 'compiler', 'build_flags', 'openmp_runtime', 'omp_environment')
+        cases = [('dot/dot_raw', 'process'), ('matmul_omp/matmul_omp_raw', 'process'),
+                 ('matmul_seq/loop_order_raw', 'process'), ('matmul_seq/ijk_2048_raw', 'process'),
+                 ('dot_recheck/control_repeated_raw', 'repeated'),
+                 ('dot_recheck/optimized_repeated_raw', 'repeated')]
+        for name, mode in cases:
+            with self.subTest(name=name):
+                path = ROOT / 'results' / f'{name}.environment.json'
+                metadata = json.loads(path.read_text(encoding='utf-8'))
+                provenance = {key: metadata[key] for key in keys}
+                self.assertEqual(build_identity(provenance, mode), metadata['build_id'])
+
+    def test_build_identity_separates_repeated_mode(self):
+        provenance = dict(binary_sha256='a', compiler='g++', build_flags='-O3', openmp_runtime={}, omp_environment={})
+        self.assertNotEqual(build_identity(provenance, 'process'), build_identity(provenance, 'repeated'))
+        self.assertEqual(build_identity(provenance, 'process'), build_identity(dict(provenance), 'process'))
+
     def test_stacked_components(self):
         row = dict(init_s_median='2',compute_s_median='3',io_s_median='1',total_s_median='6')
         values, sums, gaps = stacked_data([row])

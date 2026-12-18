@@ -146,6 +146,8 @@ Tính bằng `scripts/scaling.py` từ CSV gốc (mọi cấu hình đều chạ
 
 ![Speedup chia block so với ijk theo kích thước block](block_speedup_matmul_speedup_by_block.png)
 
+Ở `n = 2048`, `B = 64` đạt `42,62×` trong bảng này nhưng `34,73×` ở mục 3.1. Hai bảng dùng chung mốc `ijk` của `loop_order_raw.csv` (median `86,98 s`), còn `blocked` lấy từ hai lần chạy khác nhau, lệch khoảng 23% (mục 6.2). Vì vậy so sánh các block với nhau trong bảng này là tin được, nhưng giá trị tuyệt đối ở `n = 2048` phụ thuộc mốc `ijk` dao động (mục 6.1). Nếu dùng mốc đo lại `107,55 s` thì `B = 64` đạt khoảng `52,7×`.
+
 #### 3.3. SIMD `on` so với `off` ([`simd_speedup.csv`](simd_speedup.csv), `blocked` B=64)
 
 | `n` | Median `off` (`compute_s`) | Median `on` (`compute_s`) | Speedup (`compute_s` / `total_s`) |
@@ -237,7 +239,7 @@ So sánh độ nhạy của speedup ở `n = 2048` theo **median** và theo **mi
 
 #### 6.2. Chênh lệch giữa hai lần đo `blocked (B = 64)` trong `loop_order` và `block_sweep`
 
-Cùng cấu hình `blocked (B = 64, simd = default)` nhưng `loop_order_summary.csv` chậm hơn `block_sweep_summary.csv` ở cả 3 kích thước: `+15,8%` ở `n = 256` (`3,389 ms` vs `2,927 ms`), `+27,7%` ở `n = 1024` (`305,36 ms` vs `239,23 ms`) và **`+22,7%`** (~23%) ở `n = 2048` (`2504,54 ms` vs `2040,93 ms`). Nguyên nhân phù hợp với dữ liệu là `loop_order` chạy sau cùng và kéo dài liên tục `531 s` (làm máy ấm lên, giảm xung boost) kết hợp lập lịch không ghim lõi trên CPU lai P/E (qua phép ghim lõi trên, `blocked 2048` trên lõi E chậm hơn lõi P `1,47×`: `3,076 s` so với `2,086 s`). Vì vậy:
+Cùng cấu hình `blocked (B = 64, simd = default)` nhưng `loop_order_summary.csv` chậm hơn `block_sweep_summary.csv` ở cả 3 kích thước: `+15,8%` ở `n = 256` (`3,389 ms` vs `2,927 ms`), `+27,6%` ở `n = 1024` (`305,36 ms` vs `239,23 ms`) và **`+22,7%`** (~23%) ở `n = 2048` (`2504,54 ms` vs `2040,93 ms`). Nguyên nhân phù hợp với dữ liệu là `loop_order` chạy sau cùng và kéo dài liên tục `531 s` (làm máy ấm lên, giảm xung boost) kết hợp lập lịch không ghim lõi trên CPU lai P/E (qua phép ghim lõi trên, `blocked 2048` trên lõi E chậm hơn lõi P `1,47×`: `3,076 s` so với `2,086 s`). Vì vậy:
 - Khi so sánh trực tiếp các block `16, 32, 64, 128`, **chỉ sử dụng bảng B (`block_sweep_summary.csv`)**.
 - Khi tính `block_speedup.csv` bằng `scaling.py`, đã truyền `source=block_sweep_raw.csv` để không trộn mẫu với `loop_order_raw.csv`.
 
@@ -273,6 +275,9 @@ foreach ($study in @("simd_pair", "block_sweep", "loop_order")) {
     python scripts/plot_timing.py "results/matmul_seq/${study}_new_summary.csv" --output "results/matmul_seq/${study}_new_total.png" --metric total_s
     python scripts/plot_timing.py "results/matmul_seq/${study}_new_summary.csv" --output "results/matmul_seq/${study}_new_stacked.png" --mode stacked
 }
+
+python scripts/run_benchmarks.py --config configs/matmul_seq_ijk_2048.json --exe build/h11-release/matmul_bench.exe --output results/matmul_seq/ijk_2048_new_raw.csv --compiler g++ --build-flags $flags
+python scripts/summarize.py results/matmul_seq/ijk_2048_new_raw.csv --output results/matmul_seq/ijk_2048_new_summary.csv
 
 python scripts/scaling.py results/matmul_seq/loop_order_raw.csv --baseline algorithm=ijk --compare algorithm=ikj --compare algorithm=blocked --output results/matmul_seq/loop_order_speedup_new.csv --plot-dir results/matmul_seq
 python scripts/scaling.py results/matmul_seq/simd_pair_raw.csv --baseline algorithm=blocked,simd=off --compare simd=on --output results/matmul_seq/simd_speedup_new.csv --plot-dir results/matmul_seq

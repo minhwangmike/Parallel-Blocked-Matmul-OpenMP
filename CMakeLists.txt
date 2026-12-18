@@ -71,5 +71,10 @@ if(BUILD_TESTING)
     add_test(NAME bench_verify_invalid COMMAND matmul_bench --algorithm ijk
         --m 5 --k 7 --n 9 --seed 42 --threads 1 --verify none)
     set_tests_properties(bench_verify_invalid PROPERTIES PASS_REGULAR_EXPRESSION "Unknown verify mode")
+    find_package(Python3 COMPONENTS Interpreter)
+    if(Python3_Interpreter_FOUND)
+        add_test(NAME dot_bench_cli COMMAND Python3::Interpreter
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_dot_bench_cli.py $<TARGET_FILE:dot_bench>)
+    endif()
 endif()
 

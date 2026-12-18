@@ -26,11 +26,9 @@ DotResult dot_omp(const std::vector<double>& a, const std::vector<double>& b,
     int actual_threads = 1;
     #pragma omp parallel num_threads(requested_threads) default(none) shared(a, b, actual_threads) reduction(+:sum)
     {
-        // Only the caller reads actual_threads, after the parallel region joins.
         #pragma omp master
         actual_threads = omp_get_num_threads();
 
-        // The parallel-region barrier still completes the reduction before return.
         #pragma omp for schedule(static) nowait
         for (std::size_t i = 0; i < a.size(); ++i) {
             sum += a[i] * b[i];
