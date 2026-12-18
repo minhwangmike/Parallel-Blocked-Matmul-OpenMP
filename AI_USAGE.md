@@ -157,7 +157,6 @@
 - Kiểm chứng: test Python 26 test đạt (15 subtest), gồm test so dữ liệu được vẽ với CSV scaling và test giới hạn trục của từng ô. 8 bản cố ý làm hỏng đều bị bắt (trục efficiency bị cắt, vẽ total thay compute, bỏ một phương án, mất mức luồng cuối, bỏ kiểm tra build, trục không từ 0, bỏ kiểm tra file đã có, không gọi trong CLI). Chạy lại trên dữ liệu M12: CSV scaling và hai ảnh M13 trùng từng byte với bản đã commit. Xem lại ảnh, phát hiện và sửa lỗi trục efficiency chung bị cắt ở 1,05. Đối chiếu phần giải thích trong README với `src/matmul_omp.cpp` và tính tỉ số thời gian tiles/rows độc lập với mốc.
 - Hạn chế: ảnh chỉ dùng compute_s; total_s có trong ảnh M13. Không sửa số liệu đo.
 
-
 ## 17/12/2026 — Hoàng Anh, chạy bộ đo chính thức nhân ma trận tuần tự
 
 - Công cụ: Antigravity. Yêu cầu chính: pull code mới nhất từ `main` và chạy bộ đo chính thức ma trận tuần tự cho 3 study `loop_order`, `block_sweep`, `simd_pair` của `configs/matmul_seq.json`, xuất CSV gốc, `.environment.json`, summary và ảnh thời gian vào `results/matmul_seq/`.
@@ -171,8 +170,6 @@
 - Phần hỗ trợ: chạy `scripts/run_benchmarks.py` với cùng binary `build/h11-release/matmul_bench.exe` (`build_id = 697a210f7d3902b1`) cho cấu hình riêng `ijk n = 2048` (1 warmup + 5 lượt, không ghi đè `loop_order_raw.csv`), xuất `results/matmul_seq/ijk_2048_raw.csv`, `.environment.json`, `summary.csv`, `compute.png`, `total.png`; chạy kiểm tra chẩn đoán ghim lõi P (`CPU 0`) và lõi E (`CPU 12`) ngoài CSV chính thức; cập nhật `results/matmul_seq/README.md` và `results/README.md`.
 - Kiểm chứng: `5/5` mẫu `valid = 1`, `actual_threads = 1`, `repeat = 1..5`, cùng `build_id = 697a210f7d3902b1`, pin 95%, Best Performance (`ded574b5-45a0-4f42-8737-46345c09c238`), thời gian chạy `652,2 s`, summary khớp CSV gốc (`<= 1e-15`). Năm mẫu gom chặt `104,490–109,825 s` (median `107,550 s`, `max/min = 1,051`, giảm mạnh so với `2,814` của lần trước). Phép ghim lõi cho thấy `ijk 2048` chậm tương đương trên cả lõi P (`91,421 s`) và lõi E (`97,002 s`), trong khi `blocked(64) 2048` nhanh hơn `1,47×` trên lõi P (`2,086 s` so với `3,076 s`). Đã xem trực tiếp `ijk_2048_compute.png`.
 
-
-
 ## 17/12/2026 — Minh, chọn kích thước trong scaling.py
 
 - Công cụ: Claude Code (Claude Opus 5.5). Yêu cầu: "Sửa scaling.py thêm khóa m, k, n cho mình nhé", sau khi rà soát H11 cho thấy không dùng được `ijk_2048_raw.csv` làm mốc riêng cho n=2048.
@@ -180,14 +177,12 @@
 - Kiểm chứng: test Python 29 test đạt (19 subtest). Trên dữ liệu `results/matmul_seq`, so `blocked` (loop_order) với `ijk` đo lại ở n=2048 cho speedup 42,94, khớp median tính độc lập và số trong README của Hoàng Anh. Chế độ mặc định cho CSV m09 trùng từng byte. Thử 3 bản cố ý làm hỏng (đọc nhầm cột n/m, k/n, không chuẩn hóa số): đều bị bắt sau khi thêm test ma trận chữ nhật.
 - Hạn chế: không sửa số liệu hay README của Hoàng Anh.
 
-
 ## 17/12/2026 — Hoàng Anh, tính speedup các bước tối ưu nhân ma trận tuần tự
 
 - Công cụ: Antigravity. Yêu cầu chính: pull code mới nhất từ `main` (`49e9aaf`, đã bổ sung khóa chọn `m`, `k`, `n` trong `scripts/scaling.py`) và tính speedup tuần tự (`ikj` so với `ijk`, `blocked` so với `ijk` theo từng block, `simd=on` so với `simd=off`, và đối chiếu `n=2048` với `ijk_2048_raw.csv`).
 - Phần hỗ trợ: chạy 4 lệnh `scripts/scaling.py` đúng theo mẫu trong `docs/benchmark.md` (dùng `source=block_sweep_raw.csv` cho `block_speedup.csv` để tránh trùng mẫu và `source=ijk_2048_raw.csv,n=2048` cho bản đối chiếu đo lại `n=2048`), sinh 4 file CSV và 4 biểu đồ PNG trong `results/matmul_seq/`; cập nhật `results/matmul_seq/README.md` và `results/README.md`. Không sửa mã nguồn C++, script hay CSV đo gốc.
 - Kiểm chứng: tính lại độc lập 138 giá trị số (23 dòng × `baseline`/`median`/`speedup` cho cả `compute_s` và `total_s`) từ CSV gốc, sai lệch tương đối tối đa `4,11e-9` (do làm tròn 9 chữ số của CSV); các median khớp `*_summary.csv` (`<= 1e-15`); xác nhận không có cột `efficiency_*`, mọi dòng đủ 5 mẫu và cùng `build_id = 697a210f7d3902b1`. Đã xem trực tiếp cả 4 biểu đồ PNG và chạy lại `tests/test_scaling.py` (20/20 test đạt).
 - Hạn chế: chưa có bài đánh giá chi tiết theo bộ nhớ đệm và biểu đồ tách thời gian `init_s`/`compute_s`/`io_s` (để riêng cho bước đánh giá sau khi công cụ vẽ cột chồng hoàn tất).
-
 
 ## 17/12/2026 — Giang, speedup và efficiency tích vô hướng
 
@@ -248,3 +243,11 @@
 - Phần hỗ trợ: giữ nguyên toàn bộ phần thiết kế `Tích vô hướng` của Giang trong `docs/pcam.md`, bổ sung mục `Ma trận` với tiểu mục `Agglomeration — gom việc (cơ sở thiết kế tuần tự)` trình bày phân tích cục bộ không gian/thời gian (`i–j–k` → `i–k–j` → `blocked`), bảng đánh đổi kích thước tile `B = 16, 32, 64, 128` so với phân cấp cache L1D/L2/L3 và chi phí gọi kernel `noinline`, cơ sở SIMD ở vòng `j`, tỷ trọng `compute_s` từ biểu đồ tách thời gian, ghi chú độ mịn khi ghép sang `configs/matmul_omp.json` (`blocks = [32, 64]`) và các giới hạn áp dụng; cập nhật mục `Kiểm chứng và liên kết`. Không sửa mã nguồn C++, script, CSV hay phần thiết kế tích vô hướng.
 - Kiểm chứng: kiểm tra tự động toàn bộ liên kết nội bộ trong `docs/pcam.md` đều trỏ tới tệp tồn tại; đối chiếu toàn bộ số liệu thời gian, tỉ lệ chênh, số lời gọi kernel và speedup trong mục mới với `results/matmul_seq/*_summary.csv`, `*_speedup.csv` và mã nguồn `src/matmul_seq.cpp`, `include/matmul_tile.hpp`, `src/matmul_omp.cpp`, `docs/simd.md`.
 - Hạn chế: các con số thực nghiệm chọn `B = 64` và speedup SIMD thuộc một máy đo tuần tự (Intel Core i9-13900H, GCC 16.2.0, vector 16-byte SSE2) nên không thay thế kiểm chứng trực tiếp trên máy song song; các bước `Partitioning`, `Communication`, `Mapping` và gom việc song song `rows`/`tiles` để trống đúng phạm vi cho bước ghép PCAM ma trận song song.
+
+## 18/12/2026 — Minh, thiết kế PCAM cho nhân ma trận song song
+
+- Công cụ: Claude Code. Yêu cầu: kiểm tra nhanh phần cơ sở tuần tự của Hoàng Anh và viết PCAM cho hai phương án `rows`, `tiles`.
+- Kiểm tra phần cơ sở tuần tự: đối chiếu các median, tỉ lệ chênh giữa block, GFLOP/s, tỉ trọng khởi tạo, speedup SIMD và số lần gọi kernel với `results/matmul_seq/*.csv`, và tên hàm, thuộc tính noinline với mã nguồn; không thấy sai lệch.
+- Phần AI viết: trong `docs/pcam.md`, mục Ma trận thêm Partitioning (phân rã theo đầu ra, không chia chiều k, bảng số đơn vị việc), Communication (không trao đổi giữa tác vụ, barrier ngầm, kết quả trùng bit, false sharing ở ranh giới tile), Agglomeration mục 5 (độ lớn đơn vị, giới hạn cân bằng tải của lịch tĩnh U / (p · ⌈U/p⌉) đối chiếu số đo), Mapping (num_threads, static và collapse(2), lõi P/E, phương án chưa thử, chọn cấu hình); thêm liên kết phần song song và sửa câu kết. Giữ nguyên nội dung của Hoàng Anh, chỉ đổi tiêu đề mục Agglomeration để ghép.
+- Kiểm chứng: số đơn vị việc và giới hạn cân bằng tải tính bằng script; các số đo trích dẫn khớp `results/matmul_omp/matmul_omp_summary.csv`, `matmul_omp_scaling.csv`; mô tả đối chiếu với `src/matmul_omp.cpp`; mọi liên kết tương đối trong tài liệu trỏ tới tệp có thật.
+- Hạn chế: ảnh hưởng false sharing ở ranh giới tile và hiệu quả của `schedule(dynamic)` chưa được đo.

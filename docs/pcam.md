@@ -57,9 +57,35 @@ các mức đã thử nhưng khoảng thời gian chồng lấn, còn total tố
 
 Đầu vào là hai ma trận `double` lưu theo hàng (**row-major**) `A` kích thước `m × k` và `B` kích thước `k × n`; đầu ra là ma trận `C` kích thước `m × n` với `C[i, j] = Σ_{p=0}^{k-1} A[i, p] × B[p, j]` theo giao diện [`include/matmul.hpp`](../include/matmul.hpp). Hai bản song song OpenMP (`matmul_rows`, `matmul_tiles` trong [`src/matmul_omp.cpp`](../src/matmul_omp.cpp)) dùng chung hạt nhân tính khối [`matmul_tile_block`](../src/matmul_seq.cpp) khai báo tại [`include/matmul_tile.hpp`](../include/matmul_tile.hpp).
 
-Phần dưới đây trình bày **cơ sở thiết kế tuần tự cho bước Agglomeration** (lý do chọn thứ tự vòng lặp `i–k–j` bên trong tile, kích thước tile `B = 64` và đóng gói kernel SIMD/noinline). Các bước `Partitioning`, `Communication`, `Mapping` và phần gom việc cho hai phương án song song `rows`/`tiles` sẽ được ghép bổ sung trực tiếp vào mục này ở bước thiết kế PCAM ma trận song song.
+Thiết kế mô tả đúng hai hàm song song hiện có; không giả định GPU hay bộ nhớ phân tán. `tile_size = 0` hoặc số luồng không dương bị từ chối trước vùng song song; `m = 0` hoặc `n = 0` không có tác vụ nào, `k = 0` cho `C` toàn 0. Bước Agglomeration gồm cơ sở thiết kế tuần tự (mục 1–4: thứ tự vòng lặp `i–k–j`, kích thước tile `B = 64`, kernel SIMD/noinline) và phần gom việc cho hai phương án song song (mục 5).
 
-### Agglomeration — gom việc (cơ sở thiết kế tuần tự)
+### Partitioning — phân chia
+
+- **Phân rã theo dữ liệu đầu ra.** Tác vụ nguyên thủy là tính một phần tử `C[i, j]`: đọc hàng `i` của `A` và cột `j` của `B`, thực hiện `k` phép nhân–cộng. Có `m · n` tác vụ độc lập, mỗi tác vụ ghi đúng một phần tử và không đọc kết quả của tác vụ khác.
+- **Không chia theo chiều `k`.** Chia tổng `Σ_p` cho nhiều luồng sẽ tạo nhiều tổng riêng cho cùng một `C[i, j]` và cần thêm bước gộp (reduction) hoặc ghi chung có khóa. Giữ trọn chiều `k` trong một tác vụ thì không có ghi trùng.
+- **Hai cách chia thô được cài đặt**, đều dựa trên lưới tile `B × B` của `C` (`⌈m/B⌉` hàng tile, `⌈n/B⌉` cột tile; tile biên cắt bằng `std::min`):
+  - `matmul_rows`: đơn vị là một **dải hàng** gồm mọi tile của một hàng tile, có `⌈m/B⌉` đơn vị.
+  - `matmul_tiles`: đơn vị là một **ô 2D**, có `⌈m/B⌉ · ⌈n/B⌉` đơn vị.
+
+  Số đơn vị ở các kích thước đã đo (ma trận vuông):
+
+  | n | rows, B=32 / B=64 | tiles, B=32 / B=64 |
+  | ---: | ---: | ---: |
+  | 128 | 4 / 2 | 16 / 4 |
+  | 512 | 16 / 8 | 256 / 64 |
+  | 1024 | 32 / 16 | 1024 / 256 |
+  | 2048 | 64 / 32 | 4096 / 1024 |
+
+### Communication — trao đổi và đồng bộ
+
+- **Không có trao đổi dữ liệu giữa các tác vụ.** `A` và `B` là dữ liệu chung chỉ đọc. `C` là dữ liệu chung nhưng mỗi tile do đúng một luồng ghi: [`compute_output_tile`](../src/matmul_omp.cpp) đặt tile về 0 rồi cộng dồn qua toàn bộ chiều `k` trong cùng luồng. Khác với tích vô hướng, không cần `reduction`.
+- **Đồng bộ:** chỉ có barrier ngầm cuối `omp for` và cuối vùng `parallel`. Luồng master ghi `omp_get_num_threads()` vào `actual_threads`; biến này chỉ được đọc sau khi vùng song song kết thúc. Không có lock, `critical` hay `atomic`, nên không thể xảy ra deadlock.
+- **Kết quả tất định:** thứ tự cộng của mỗi phần tử chỉ phụ thuộc `B`, không phụ thuộc luồng nào tính. [`tests/test_matmul_omp.cpp`](../tests/test_matmul_omp.cpp) kiểm tra kết quả trùng từng bit với `matmul_tile` ở 1, 2, 3, 4 và 8 luồng, kể cả 50 lượt chạy lặp trên cùng bộ đệm `C`.
+- **Trao đổi ngầm qua bộ nhớ chung:** các luồng cùng đọc `A`, `B` qua bộ nhớ đệm cấp 3 và RAM dùng chung; đây là chi phí trao đổi duy nhất của mô hình bộ nhớ chung. Với `tiles`, hai tile cạnh nhau trên cùng hàng của `C` có thể thuộc hai luồng; nếu `C` không căn theo 64 byte, hai luồng ghi chung một cache line ở ranh giới (false sharing). Mỗi hàng của tile có tối đa một line như vậy ở mỗi ranh giới; ảnh hưởng này chưa được đo riêng.
+
+### Agglomeration — gom việc
+
+Mục 1–4 là cơ sở thiết kế tuần tự; mục 5 là gom việc cho hai phương án song song.
 
 Ở mức phân rã mịn nhất, mỗi phần tử `C[i, j]` cần `k` phép nhân–cộng (tổng `m · k · n` phép FMA, xấp xỉ `2 · m · k · n` phép toán dấu phẩy động). Nếu thực hiện trực tiếp theo từng phần tử hoặc theo thứ tự `i–j–k` chuẩn, dữ liệu `B` bị truy cập rời rạc theo cột và không tái sử dụng được trong bộ nhớ đệm. Thiết kế gom công việc theo từng **tile khối con `B × B`** (phần biên không chia hết được cắt bằng `std::min(tile_size, m - row)`, tương tự theo `k` và `n`) và tính từng tile bằng thứ tự vòng lặp `i–k–j`.
 
@@ -100,6 +126,30 @@ Với khối vuông `B × B` kiểu `double`, dung lượng một khối là `8 
 - Lựa chọn `B = 64` và các tỉ số tăng tốc trên được rút ra từ **một máy đo (Intel Core i9-13900H, GCC 16.2.0 Release, vector 16-byte SSE2, không ghim lõi)**. Trên máy có cấu trúc cache L1/L2 khác, bật tập lệnh AVX2/AVX-512 (`-mavx2` / `-march=native`), hoặc khi nhiều luồng chia sẻ cùng L2/L3 (như cụm lõi E dùng chung L2 và toàn CPU dùng chung L3), kích thước tile tối ưu cần kiểm chứng trực tiếp trên máy chạy song song và không so thời gian tuyệt đối giữa các máy khác nhau.
 - Thiết kế hiện dùng một cấp chia khối đơn giản, **không** cấp phát bộ đệm phụ để đóng gói lại (packing) `A_tile`/`B_tile` nhằm giữ mã gọn, không phát sinh chi phí bộ nhớ phụ trong kernel và dễ kiểm chứng tính đúng (`max abs_error = 2,88e-12` trên toàn bộ 140 mẫu tuần tự).
 
+#### 5. Gom việc cho hai phương án song song
+
+- **Độ lớn mỗi đơn vị:** một tile cần `B² · k` phép nhân–cộng. Ở `n = 2048`, một luồng tính một tile mất khoảng 2,2 ms với `B = 64` và 0,6 ms với `B = 32` (median `compute_s` 1 luồng chia số tile, [`results/matmul_omp/matmul_omp_summary.csv`](../results/matmul_omp/matmul_omp_summary.csv)), lớn hơn nhiều chi phí chia việc của OpenMP. Không cần chia nhỏ hơn tile.
+- **Cân bằng tải với `schedule(static)`:** `U` đơn vị chia cho `p` luồng, luồng nhiều việc nhất nhận `⌈U/p⌉` đơn vị. Nếu mọi đơn vị tốn như nhau và mọi lõi nhanh như nhau, efficiency tối đa là `U / (p · ⌈U/p⌉)`:
+
+  | n, B | rows, 12 / 16 luồng | tiles, 12 / 16 luồng |
+  | --- | --- | --- |
+  | 512, B=64 | 0,67 / 0,50 | 0,89 / 1,00 |
+  | 1024, B=64 | 0,67 / 1,00 | 0,97 / 1,00 |
+  | 2048, B=64 | 0,89 / 1,00 | 0,99 / 1,00 |
+  | 2048, B=32 | 0,89 / 1,00 | 1,00 / 1,00 |
+
+  Giới hạn này khớp với số đo: rows `B = 64` ở `n = 1024` gần như không nhanh hơn khi tăng từ 8 lên 12 luồng (70,4 → 69,1 ms) trong khi tiles giảm 76,2 → 55,4 ms; rows `B = 64` ở `n = 512` dừng ở khoảng 3,2–4,0 lần từ 8 luồng ([`results/matmul_omp/README.md`](../results/matmul_omp/README.md), mục M17 và M14).
+- **Chọn cách gom:** `tiles` có nhiều đơn vị hơn `rows` khoảng `⌈n/B⌉` lần nên cân bằng tải tốt hơn khi `⌈m/B⌉` nhỏ so với số luồng; khi số dải đủ lớn, hai cách nhanh như nhau vì cùng kernel và cùng cách đọc dữ liệu. `B = 64` cho hiệu năng mỗi tile tốt hơn (mục 2) nhưng giảm số đơn vị 4 lần so với `B = 32`; bộ đo giữ cả hai block để thấy đánh đổi này.
+- **Bộ nhớ:** không có bản sao dữ liệu cho từng luồng; tổng bộ nhớ là ba ma trận `8(mk + kn + mn)` byte, như bản tuần tự.
+
+### Mapping — ánh xạ
+
+- **Số luồng:** `num_threads(requested_threads)` đề nghị số luồng; [`matmul_bench`](../apps/matmul_bench.cpp) tắt dynamic bằng `omp_set_dynamic(0)` và ghi số luồng thực tế vào CSV. Giới hạn môi trường như `OMP_THREAD_LIMIT` vẫn có thể làm số luồng thực tế nhỏ hơn.
+- **Gán đơn vị cho luồng:** `rows` dùng `omp for schedule(static)` trên chỉ số dải `r`, mỗi luồng nhận một đoạn dải liền nhau. `tiles` dùng `collapse(2)`, gộp `(r, c)` thành một chỉ số `r · ⌈n/B⌉ + c` rồi chia tĩnh, nên mỗi luồng nhận một đoạn ô liền nhau theo thứ tự hàng. Lịch tĩnh có chi phí điều phối thấp và mỗi lần chạy giao cùng một tập ô cho cùng một luồng.
+- **Lên lõi vật lý:** máy đo i7-1260P có 4 lõi P (8 luồng phần cứng) và 8 lõi E, tổng 16 luồng logic; các mức đo là 1, 2, 4, 8, 12, 16 luồng. Chưa đặt `OMP_PLACES` hoặc `OMP_PROC_BIND`, nên hệ điều hành tự xếp luồng. Vì lịch tĩnh giao phần việc bằng nhau, luồng trên lõi E (chậm hơn lõi P khoảng 1,65 lần) quyết định thời gian kết thúc; ở 16 luồng speedup đạt khoảng 60–66% năng lực quy đổi của máy ([`results/matmul_omp/README.md`](../results/matmul_omp/README.md), mục M14, phần 5).
+- **Phương án chưa thử:** `schedule(dynamic)` hoặc `guided` có thể cân bằng tải giữa lõi P và E vì luồng nhanh nhận thêm ô, đổi lại chi phí điều phối cao hơn; kết quả vẫn trùng bit vì mỗi tile được tính độc lập. Ghim luồng bằng `OMP_PLACES=cores` cũng là hướng thử tiếp theo.
+- **Chọn cấu hình từ số đo của máy này:** với `n ≥ 1024`, 16 luồng cho thời gian nhỏ nhất (speedup theo median 4,9–6,4 lần), `B = 64` bằng hoặc tốt hơn `B = 32`; với `n = 512`, nên dùng `tiles` hoặc `B = 32` khi chạy từ 8 luồng; với `n = 128`, bản tuần tự nhanh hơn từ 8 luồng trở lên. Đây là kết luận cho một máy, chưa đủ để đặt ngưỡng tự động.
+
 ## Kiểm chứng và liên kết
 
 ### Tích vô hướng
@@ -125,4 +175,13 @@ Với khối vuông `B × B` kiểu `double`, dung lượng một khối là `8 
 - [Kết quả và đánh giá ma trận tuần tự](../results/matmul_seq/README.md): bảng median/min–max,
   ảnh tách thời gian, speedup `loop_order`/`block_sweep`/`simd_pair`, phân tích cache L1/L2/L3 và giới hạn phép đo.
 
-Tài liệu này hiện gồm thiết kế PCAM hoàn chỉnh cho tích vô hướng và cơ sở thiết kế tuần tự (bước Agglomeration) cho nhân ma trận; các bước PCAM song song cho hai phương án `rows` và `tiles` sẽ được ghép tiếp vào mục **Ma trận**.
+### Ma trận (song song)
+
+- [Cài đặt `matmul_rows`, `matmul_tiles`](../src/matmul_omp.cpp) và [giao diện](../include/matmul_omp.hpp).
+- [Kiểm thử song song](../tests/test_matmul_omp.cpp): đối chiếu với bản tuần tự, trùng bit với `matmul_tile`,
+  chạy lặp, chiều bằng 0, ít đơn vị hơn số luồng và tham số sai.
+- [Chương trình đo](../apps/matmul_bench.cpp): tách init/compute/total, kiểm chứng kết quả ngoài vùng đo.
+- [Kết quả và đánh giá ma trận song song](../results/matmul_omp/README.md): bảng median/min–max, ảnh tách
+  thời gian, speedup/efficiency, so sánh rows và tiles, block 32 và 64, lõi P/E và Amdahl.
+
+Tài liệu này gồm thiết kế PCAM hoàn chỉnh cho tích vô hướng và nhân ma trận (hai phương án `rows`, `tiles`).
