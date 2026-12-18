@@ -138,3 +138,19 @@ Chi tiết quy ước, phạm vi đo và thống kê xem [tài liệu benchmark]
 `configs/matmul_omp_small.json` chạy `rows`, `tiles` và mốc `blocked` trên ma trận nhỏ để kiểm tra trọn quy trình từ build, CTest, CSV gốc đến biểu đồ scaling. Lệnh, môi trường, kết quả và lưu ý khi đọc số liệu nằm trong [results/m09/README.md](results/m09/README.md).
 
 Với MinGW-w64 g++ 12.1, đặt `libgomp-1.dll` của MSYS2 cạnh các tệp `.exe` trong thư mục build; runtime đi kèm compiler này làm ba test OpenMP dừng với mã `0xc0000374`.
+
+## Đo vector gọi lặp trong cùng tiến trình
+
+Giữ chế độ runner mặc định cho phép đo một lần. Để khảo sát ứng dụng đã khởi tạo
+dữ liệu và gọi phép tính nhiều lần, dùng `--mode repeated` (hiện dành riêng vector):
+
+```powershell
+python scripts/run_benchmarks.py --config configs/dot.json --exe build/verification/dot_bench.exe --output results/repeated_new_raw.csv --mode repeated --build-flags="CMake Release: -O3 -DNDEBUG -fopenmp"
+python scripts/summarize.py results/repeated_new_raw.csv --output results/repeated_new_summary.csv
+python scripts/scaling.py results/repeated_new_raw.csv --output results/repeated_new_scaling.csv --plot-dir results
+```
+
+Ở chế độ này setup được ghi riêng, total_s là mỗi lần gọi sau khởi tạo/warmup.
+Đọc docs/benchmark.md trước khi so với total_s của chế độ process.
+Xem results/dot_recheck/README.md cho dữ liệu đo lại và đối chứng đồng bộ cũ/mới.
+Kiểm tra CLI bổ sung: `python tests/test_dot_bench_cli.py build/verification/dot_bench.exe`.

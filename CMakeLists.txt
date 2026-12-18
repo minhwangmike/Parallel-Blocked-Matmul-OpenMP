@@ -38,6 +38,8 @@ if(BUILD_TESTING)
     add_test(NAME dot_product COMMAND test_dot_product)
     add_test(NAME dot_bench_seq COMMAND dot_bench --algorithm seq --n 17 --seed 42 --threads 1)
     add_test(NAME dot_bench_omp COMMAND dot_bench --algorithm omp --n 17 --seed 42 --threads 2)
+    add_test(NAME dot_bench_repeated COMMAND dot_bench --algorithm omp --n 100003
+        --seed 42 --threads 4 --mode repeated --warmups 2 --samples 5)
     add_executable(test_matmul_seq tests/test_matmul_seq.cpp)
     target_link_libraries(test_matmul_seq PRIVATE matmul_seq)
     add_test(NAME matmul_seq COMMAND test_matmul_seq)

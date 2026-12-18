@@ -102,6 +102,8 @@ def main():
     parser.add_argument('--build-flags', required=True, help='Exact flags used to build the executable')
     parser.add_argument('--timeout', type=float, default=3600)
     parser.add_argument('--dry-run', action='store_true')
+    parser.add_argument('--mode', choices=['process', 'repeated'], default='process',
+                        help='repeated: vector only, one process per configuration with in-process warmups')
     args = parser.parse_args()
     config = json.loads(args.config.read_text(encoding='utf-8-sig'))
     jobs = jobs_from_config(config, args.study)
@@ -109,6 +111,8 @@ def main():
     warmups = integers(config.get('warmups', 1), 'warmups', 0)[0]
     if repeats < 5 or not 0 < args.timeout < float('inf'):
         parser.error('At least five repetitions and positive timeout required')
+    if args.mode == 'repeated' and any(job['problem'] != 'dot' for job in jobs):
+        parser.error('Repeated mode currently supports vectors only')
     if args.dry_run:
         print(json.dumps(dict(configurations=len(jobs), measured_runs=len(jobs)*repeats,
                               warmup_runs=len(jobs)*warmups, jobs=jobs), indent=2))
@@ -124,6 +128,7 @@ def main():
         parser.error('Cannot record compiler version; pass --compiler pointing to the actual compiler')
     environment = collect_environment(args.compiler, exe)
     provenance = dict(binary_sha256=file_hash(exe), compiler=compiler, build_flags=args.build_flags,
+                      measurement_mode=args.mode,
                       openmp_runtime=environment['openmp'],
                       omp_environment={k: v for k, v in os.environ.items() if k.startswith('OMP_')})
     build_id = hashlib.sha256(json.dumps(provenance, sort_keys=True).encode()).hexdigest()[:16]
@@ -131,45 +136,61 @@ def main():
                     platform=platform.platform(), cpu=platform.processor(), logical_cpus=os.cpu_count(),
                     timestamp=datetime.datetime.now(datetime.timezone.utc).isoformat(),
                     expected_runs=len(jobs)*repeats,
+                    measurement_mode=args.mode,
                     status='running', measured_runs=0,
                     environment=environment,
                     note='Verify declared compiler/build flags. Unavailable fields include reasons; '
-                         'fill them before official measurements. Power is sampled before warmups.')
+                         'fill them before official measurements. Power is sampled before warmups. '
+                         + ('Repeated mode: init_s=0, total_s is per-call after setup/warmup; '
+                            'setup_s is recorded once per configuration and repeated as a label, '
+                            'not a per-sample allocation cost.' if args.mode == 'repeated' else
+                            'Process mode: init_s includes input allocation/generation per process.'))
 
     def save_metadata():
         metadata_path.write_text(json.dumps(metadata, indent=2, ensure_ascii=False), encoding='utf-8')
 
-    def run(job, repeat):
+    def run(job, repeat, batch=False):
         command = [str(exe), '--algorithm', job['algorithm'], '--n', str(job['n']),
                    '--seed', str(job['seed']), '--threads', str(job['requested_threads']), '--repeat', str(repeat)]
         if job['problem'] == 'matmul':
             for option in ['m', 'k', 'block', 'simd']:
                 command.extend(['--'+option, str(job[option])])
+        if batch:
+            command.extend(['--mode','repeated','--samples',str(repeats),'--warmups',str(warmups)])
         process = subprocess.run(command, capture_output=True, text=True, timeout=args.timeout, check=True)
         reader = csv.DictReader(io.StringIO(process.stdout))
         rows = list(reader)
-        if reader.fieldnames != FIELDS or len(rows) != 1:
-            raise ValueError('Expected one sample with the shared CSV header')
-        row = rows[0]
-        validate_row(row)
-        if any(row[key] != str(value) for key, value in job.items()) or row['repeat'] != str(repeat):
-            raise ValueError('Sample configuration does not match requested job')
-        return dict(row, build_id=build_id)
+        expected_fields = FIELDS+['measurement_mode','setup_s'] if batch else FIELDS
+        if reader.fieldnames != expected_fields or len(rows) != (repeats if batch else 1):
+            raise ValueError('Unexpected sample count or CSV header')
+        for index,row in enumerate(rows):
+            validate_row(row)
+            if any(row[key] != str(value) for key, value in job.items()) or row['repeat'] != str(repeat+index):
+                raise ValueError('Sample configuration does not match requested job')
+            if batch:
+                import math
+                if row['measurement_mode'] != 'repeated' or not math.isfinite(float(row['setup_s'])) or float(row['setup_s'])<0:
+                    raise ValueError('Invalid repeated sample metadata')
+        return [dict(row, build_id=build_id) for row in rows]
 
     save_metadata()
     try:
         with args.output.open('x', newline='', encoding='utf-8') as output:
-            writer = csv.DictWriter(output, fieldnames=FIELDS+['build_id'])
+            extra_fields = ['measurement_mode','setup_s'] if args.mode == 'repeated' else []
+            writer = csv.DictWriter(output, fieldnames=FIELDS+extra_fields+['build_id'])
             writer.writeheader()
-            for job in jobs:
-                for _ in range(warmups):
-                    run(job, 1)  # Discard warmups, including their repeat IDs.
-            samples = [(job, repeat) for repeat in range(1, repeats+1) for job in jobs]
+            if args.mode == 'process':
+                for job in jobs:
+                    for _ in range(warmups):
+                        run(job, 1)  # Discard warmups, including their repeat IDs.
+            samples = ([(job,1) for job in jobs] if args.mode == 'repeated' else
+                       [(job, repeat) for repeat in range(1, repeats+1) for job in jobs])
             random.Random(config.get('seed', 42)).shuffle(samples)
             for job, repeat in samples:
-                writer.writerow(run(job, repeat))
+                batch_rows=run(job, repeat, batch=args.mode == 'repeated')
+                writer.writerows(batch_rows)
                 output.flush()
-                metadata['measured_runs'] += 1
+                metadata['measured_runs'] += len(batch_rows)
         metadata['status'] = 'complete'
     except (Exception, KeyboardInterrupt) as error:
         metadata['status'] = 'incomplete'

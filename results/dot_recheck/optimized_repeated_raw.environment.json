@@ -1,0 +1,91 @@
+{
+  "binary_sha256": "33392ad59b39ba76939a25947999c64be680a4462b411d50da37f9cac4c6295c",
+  "compiler": "g++ (x86_64-posix-seh-rev1, Built by MinGW-Builds project) 15.2.0\nCopyright (C) 2025 Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.\n\n",
+  "build_flags": "CMake Release: -O3 -DNDEBUG -fopenmp; master + for nowait",
+  "measurement_mode": "repeated",
+  "openmp_runtime": {
+    "compiler_openmp_macro": 201511,
+    "source": "Same-directory probe compiled with declared compiler and -fopenmp",
+    "note": "Compiler capability probe, not extraction of benchmark _OPENMP. Use the compiler that built the benchmark.",
+    "libgomp": {
+      "path": "C:\\Program Files\\mingw64\\bin\\libgomp-1.dll",
+      "sha256": "f425064e3f19dd61957b2fb7ff23c3202c9e6751d5fc074f709a08f888dcb187",
+      "version": {
+        "FileVersion": null,
+        "ProductVersion": null
+      },
+      "version_note": "DLL has no embedded version; SHA256 identifies this runtime."
+    }
+  },
+  "omp_environment": {},
+  "build_id": "fe84579d605a4f58",
+  "executable": "D:\\Toán-Tin\\tinhtoansongsong\\benchmark-tools\\build\\verification\\dot_bench.exe",
+  "config": {
+    "problem": "dot",
+    "algorithms": [
+      "seq",
+      "omp"
+    ],
+    "sizes": [
+      65536,
+      1048576,
+      16777216
+    ],
+    "threads": [
+      1,
+      2,
+      4,
+      8,
+      10
+    ],
+    "seed": 42,
+    "warmups": 1,
+    "repeats": 5
+  },
+  "study": null,
+  "platform": "Windows-11-10.0.22631-SP0",
+  "cpu": "Intel64 Family 6 Model 154 Stepping 4, GenuineIntel",
+  "logical_cpus": 12,
+  "timestamp": "2026-12-18T04:54:42.411351+00:00",
+  "expected_runs": 90,
+  "status": "complete",
+  "measured_runs": 90,
+  "environment": {
+    "hardware": {
+      "cpu_name": "12th Gen Intel(R) Core(TM) i5-1235U",
+      "ram_bytes": 16849256448,
+      "physical_cores": 10,
+      "efficiency_classes": {
+        "0": 8,
+        "1": 2
+      },
+      "performance_cores": 2,
+      "efficiency_cores": 8,
+      "core_class_note": "Windows EfficiencyClass: larger means higher performance. P/E counts inferred only when two classes exist.",
+      "source": "Windows registry, GlobalMemoryStatusEx, GetLogicalProcessorInformationEx"
+    },
+    "power": {
+      "ac_connected": true,
+      "battery_percent": 100,
+      "battery_saver": false,
+      "source": "GetSystemPowerStatus/powercfg",
+      "active_scheme": "Power Scheme GUID: 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c  (High performance)",
+      "effective_mode_guid": "00000000-0000-0000-0000-000000000000"
+    },
+    "openmp": {
+      "compiler_openmp_macro": 201511,
+      "source": "Same-directory probe compiled with declared compiler and -fopenmp",
+      "note": "Compiler capability probe, not extraction of benchmark _OPENMP. Use the compiler that built the benchmark.",
+      "libgomp": {
+        "path": "C:\\Program Files\\mingw64\\bin\\libgomp-1.dll",
+        "sha256": "f425064e3f19dd61957b2fb7ff23c3202c9e6751d5fc074f709a08f888dcb187",
+        "version": {
+          "FileVersion": null,
+          "ProductVersion": null
+        },
+        "version_note": "DLL has no embedded version; SHA256 identifies this runtime."
+      }
+    }
+  },
+  "note": "Verify declared compiler/build flags. Unavailable fields include reasons; fill them before official measurements. Power is sampled before warmups. Repeated mode: init_s=0, total_s is per-call after setup/warmup; setup_s is recorded once per configuration and repeated as a label, not a per-sample allocation cost."
+}

@@ -260,3 +260,41 @@ Kiểm chứng: ảnh trong results/verification từ dữ liệu cũ chỉ ki�
 ảnh results/dot/dot_stacked.png dùng đúng bộ số liệu vector hiện tại. Chênh lệch
 lớn nhất lần lượt 5.24% (vector verification), 6.27% (ma trận verification),
 5.78% (vector hiện tại). Cần đọc cả dấu total và CSV trước khi đánh giá.
+
+## Hai chế độ đo tích vô hướng
+
+Mặc định giữ `dot_bench` một lần gọi (`--mode single`) và runner `--mode process`:
+mỗi mẫu là tiến trình riêng, init_s tính cấp phát/sinh dữ liệu, total_s bao gồm
+init và compute. Warmup runner ở tiến trình khác không giữ thread pool cho mẫu đo.
+
+Thêm chế độ vector gọi lặp trong cùng tiến trình:
+
+```powershell
+./build/verification/dot_bench.exe --algorithm omp --n 16777216 --threads 4 --seed 42 --mode repeated --warmups 1 --samples 5
+python scripts/run_benchmarks.py --config configs/dot.json --exe build/verification/dot_bench.exe --output results/repeated_new.csv --mode repeated --build-flags="CMake Release: -O3 -DNDEBUG -fopenmp"
+```
+
+Repeated sinh a,b một lần, thực hiện warmup cùng thuật toán/thread trong cùng
+tiến trình, rồi đo từng lần gọi riêng. Mỗi lần gọi vẫn vào/ra một vùng parallel;
+không giữ một vùng parallel xuyên tất cả mẫu. Runtime/cache có thể được tái sử dụng.
+Tham chiếu long double, kiểm tra warmup/mẫu và in CSV diễn ra sau tất cả mẫu để
+không chen vào giữa vòng đo; các giá trị kết quả được giữ lại để tránh bỏ phép tính.
+
+Raw repeated thêm measurement_mode=repeated và setup_s. `setup_s` là chi phí
+sinh đầu vào một lần được lặp lại như nhãn, **không phải** chi phí cấp phát mỗi
+mẫu và không được cộng nhiều lần. init_s=0, io_s=0, compute_s là một lần tính,
+total_s là thời gian một lần gọi sau setup/warmup, không gồm khởi động chương
+trình, setup hay warmup. Không so trực tiếp total_s repeated với total_s process
+để tuyên bố tăng tốc toàn chương trình. Chi phí chạy trọn phiên cũng gồm setup,
+warmup, kiểm chứng và I/O nên không thể đọc từ một total_s repeated.
+
+Runner repeated chỉ hỗ trợ vector; một tiến trình/cấu hình trả đúng repeats mẫu
+và repeat liên tục; cấu hình được xáo trộn nhưng không thể xáo trộn mẫu giữa các
+cấu hình như process. Metadata/build_id bao gồm measurement_mode để thống kê và
+scaling không gộp hai protocol. Mỗi bộ phải có mốc seq cùng chế độ và cùng build.
+Giữ riêng CSV cho hai chế độ. Các mẫu lặp liên tiếp cùng tiến trình có tương quan,
+5 mẫu không phải 5 lần khởi động độc lập; không diễn giải như khoảng tin cậy.
+
+`dot_omp` bỏ barrier ở single và cuối for bằng master + nowait; vẫn giữ reduction
+và barrier cuối parallel. Mã tuần tự và phép toán đầu vào không đổi. Bộ đối chứng
+và giới hạn đánh giá ở results/dot_recheck/README.md; số liệu results/dot giữ nguyên.

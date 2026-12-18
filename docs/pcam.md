@@ -19,9 +19,10 @@ Không chia thành N tác vụ OpenMP riêng vì mỗi tích quá nhỏ để b�
 
 A và B là dữ liệu chung chỉ đọc. `reduction(+:sum)` tạo tổng riêng cho các luồng
 rồi gộp thành kết quả; không có cập nhật tổng chung chưa được bảo vệ trong vòng lặp.
-Một luồng lấy `omp_get_num_threads()` trong vùng parallel bằng `single`; các luồng
-đồng bộ tại cuối single, cuối vòng for và khi rời vùng parallel theo cấu trúc hiện có.
-Kết quả và số luồng chỉ được dùng sau khi vùng song song kết thúc.
+Luồng master lấy `omp_get_num_threads()` trong vùng parallel bằng `master`, không
+cần barrier ngay sau đó vì luồng khác không đọc biến này trong vùng. Vòng for dùng
+`nowait` để bỏ barrier lặp dư; barrier cuối vùng parallel vẫn bảo đảm reduction
+hoàn tất. Kết quả và số luồng chỉ được dùng sau khi vùng song song kết thúc.
 
 Không có truyền thông MPI, lock tự quản lý hay yêu cầu thứ tự cập nhật giữa các i.
 Thứ tự reduction không nhất thiết giống tuần tự nên tổng double có thể khác bit.

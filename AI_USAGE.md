@@ -212,3 +212,12 @@
 - Kiểm chứng: đối chiếu bảng và các tỷ số với CSV gốc/tổng hợp/scaling; kiểm tra liên kết nội bộ. Dùng số đo hiện có, không chỉnh raw/summary/scaling, không chạy lại hoặc tạo số liệu. Băng thông hiệu dụng và giới hạn Amdahl là phép tính từ số liệu có nêu công thức, không nhận là phép đo counter hoặc serial fraction thực.
 - Giới hạn: dữ liệu chưa xác nhận mọi ứng dụng nền nặng được đóng; khoảng min–max chồng lấn, speedup 1 luồng lệch 1 được giữ. Không khẳng định DRAM bão hòa hoặc quy thay đổi hiệu năng trực tiếp cho P/E khi chưa kiểm tra affinity/counter. Phần PCAM ma trận dành cho thành viên phụ trách.
 - Trạng thái: chỉ sửa tài liệu, chưa stage/commit/push; người dùng review và tự commit.
+
+## 18/12/2026 — Giang, đo lặp và giảm đồng bộ tích vô hướng
+
+- Công cụ: OpenAI Codex. Yêu cầu: thêm chế độ đo lặp cùng tiến trình và warmup, tối ưu đồng bộ, kiểm thử/đo lại, giữ nguyên số liệu cũ và hướng dẫn tự commit bằng tiếng Việt có dấu.
+- Mã sửa: src/dot_product.cpp thay single bằng master và omp for nowait, giữ barrier cuối parallel và reduction. apps/dot_bench.cpp giữ chế độ single và thêm repeated với samples/warmups, ghi setup_s riêng, total_s theo lần gọi sau setup. Runner hỗ trợ repeated cho vector và ghi protocol vào build_id/metadata. Cập nhật CMake smoke test, test CLI và tài liệu.
+- Kiểm chứng: GCC 15.2.0 Release, CMake/Ninja; 17/17 CTest, 2 nhóm test CLI (18 tổ hợp protocol/đầu vào và 7 ca sai), test vector với OMP_THREAD_LIMIT=2, 11 test công cụ và 20 test scaling đạt. Lần đầu gọi test công cụ thiếu PYTHONPATH thư viện matplotlib, đã thiết lập lại thư viện trong build/python-deps và chạy đạt.
+- Đo thật: 3 bộ control_repeated, optimized_process, optimized_repeated tại results/dot_recheck, mỗi bộ 90 mẫu (18 cấu hình, 5 mẫu sau 1 warmup), nguồn High performance và cắm sạc; khôi phục Balanced. Đối chiếu độc lập 54 dòng summary, 45 dòng scaling từ 270 mẫu. Lưu mã đối chứng đồng bộ cũ để tái lập. Không xóa kết quả chậm hơn; chưa xác nhận ứng dụng nền và các bộ không ghép cặp xen kẽ theo thời gian.
+- Bảo toàn: SHA256 mọi file cũ trong results/dot trước/sau giống nhau, không sửa số liệu cũ hoặc mã ma trận/scaling. Chi phí total ở hai chế độ khác phạm vi, tài liệu giải thích không so trực tiếp để tuyên bố tăng tốc toàn chương trình. Các mẫu repeated có tương quan.
+- Trạng thái: chưa stage/commit/push; người dùng tự review và commit. Không có mã hành động trong thông điệp được đề xuất.
