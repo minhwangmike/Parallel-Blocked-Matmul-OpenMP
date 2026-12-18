@@ -158,8 +158,6 @@ script của Minh từ CSV gốc, không phải CSV tổng hợp.
 Kiểm chứng ngày 14/12/2026: test công cụ kiểm tra thống kê biết trước, cấu hình
 studies, baseline ma trận, dữ liệu chữ nhật, repeat trùng, thiếu mẫu, build/SIMD
 khác nhau và CSV chuẩn không có metadata. Build/CTest toàn nhóm vẫn chạy được.
-Bộ ma trận nhỏ trong results/verification chỉ kiểm tra quy trình, không thay
-thế thí nghiệm lớn.
 
 ## Speedup và efficiency bằng scaling.py
 
@@ -258,10 +256,8 @@ tiêu chí sai kết quả tính toán. Median không có tính cộng; hơn n�
 overhead điều phối/đọc đồng hồ, vì vậy không ép rescale cột để khớp total_s.
 Khi io_s=0, chú giải I/O vẫn có nhưng phần cột không có độ rộng.
 
-Kiểm chứng: ảnh trong results/verification từ dữ liệu cũ chỉ kiểm tra công cụ;
-ảnh results/dot/dot_stacked.png dùng đúng bộ số liệu vector hiện tại. Chênh lệch
-lớn nhất lần lượt 5.24% (vector verification), 6.27% (ma trận verification),
-5.78% (vector hiện tại). Cần đọc cả dấu total và CSV trước khi đánh giá.
+Kiểm chứng: ảnh results/dot/dot_stacked.png có chênh lệch lớn nhất 5.78%. Cần đọc
+cả dấu total và CSV trước khi đánh giá.
 
 ## Hai chế độ đo tích vô hướng
 

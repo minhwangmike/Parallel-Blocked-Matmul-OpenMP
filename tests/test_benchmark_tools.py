@@ -62,7 +62,7 @@ class BenchmarkToolsTest(unittest.TestCase):
             for mode in ['timing','stacked']:
                 target=Path(directory)/(mode+'.png')
                 subprocess.run([sys.executable,str(ROOT/'scripts/plot_timing.py'),
-                                str(ROOT/'results/verification/dot_summary.csv'),
+                                str(ROOT/'results/dot/dot_summary.csv'),
                                 '--output',str(target),'--mode',mode],check=True,capture_output=True)
                 self.assertEqual(target.read_bytes()[:8],b'\x89PNG\r\n\x1a\n')
 

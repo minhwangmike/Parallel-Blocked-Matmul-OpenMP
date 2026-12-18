@@ -1,167 +1,174 @@
-# Parallel-Computing-Cannon
+# Song song hóa tích vô hướng và nhân ma trận bằng OpenMP
 
-Đồ án song song hóa bằng OpenMP gồm hai bài: tích vô hướng hai vector (Giang) và nhân ma trận, gồm bản tuần tự (Hoàng Anh) và bản song song chia dải hàng hoặc ô 2D (Minh). Mỗi bài có bản tuần tự, bản song song, thiết kế PCAM, bộ đo chính thức và bài đánh giá speedup, efficiency.
+Đồ án môn Tính toán song song. Nhóm cài đặt hai bài toán, mỗi bài có bản tuần tự và
+bản song song bằng OpenMP, thiết kế theo quy trình PCAM, đo thời gian theo từng phạm
+vi (khởi tạo, tính toán, I/O) và phân tích speedup, efficiency trên số liệu đo thực tế.
 
-**Báo cáo tổng hợp:** [docs/report.md](docs/report.md), gồm đối chiếu từng yêu cầu của đề với tệp minh chứng.
+| Bài toán | Bản tuần tự | Bản song song | Phụ trách |
+| --- | --- | --- | --- |
+| Tích vô hướng hai vector | Vòng lặp tuần tự | `omp for` lịch tĩnh với `reduction(+)` | Giang |
+| Nhân ma trận | `ijk`, `ikj`, chia khối, SIMD | Chia dải hàng (`rows`) và chia ô 2D (`tiles`) | Hoàng Anh (tuần tự), Minh (song song) |
 
-## Kết quả và tài liệu
+## Kết quả chính
+
+| Phần | Máy đo | Kết quả |
+| --- | --- | --- |
+| Tích vô hướng | Intel Core i5-1235U | Gần như không tăng tốc: tốt nhất 1,11 lần ở `N = 2^24`. Phép tính bị giới hạn bởi băng thông bộ nhớ, và chi phí tạo nhóm luồng lấn át ở `N` nhỏ. |
+| Nhân ma trận tuần tự | Intel Core i9-13900H | Đổi `ijk` sang `ikj` nhanh hơn 23–29 lần ở `n = 2048`; chia khối `B = 64` nhanh thêm 1,49 lần; SIMD nhanh thêm 1,6–2,2 lần. |
+| Nhân ma trận song song | Intel Core i7-1260P | 16 luồng nhanh hơn 4,9–6,4 lần ở `n ≥ 1024`. `rows` và `tiles` nhanh như nhau; `tiles` chỉ thắng khi số dải hàng ít hơn số luồng. Lõi E chậm hơn lõi P khoảng 1,65 lần nên giới hạn speedup. |
+
+Phân tích đầy đủ, môi trường đo và đối chiếu từng yêu cầu của đề nằm trong
+[báo cáo tổng hợp](docs/report.md).
+
+## Tài liệu
 
 | Nội dung | Tệp |
 | --- | --- |
-| Báo cáo tổng hợp, môi trường đo, kết quả chính | [docs/report.md](docs/report.md) |
+| Báo cáo tổng hợp, môi trường đo, kết quả, hạn chế | [docs/report.md](docs/report.md) |
 | Thiết kế PCAM cho cả hai bài | [docs/pcam.md](docs/pcam.md) |
-| Quy ước đo, CSV, runner, thống kê, scaling | [docs/benchmark.md](docs/benchmark.md) |
+| Quy ước đo, định dạng CSV, thống kê, speedup | [docs/benchmark.md](docs/benchmark.md) |
 | Khảo sát SIMD | [docs/simd.md](docs/simd.md) |
 | Thuật toán Cannon và so sánh với cách chia ô 2D | [docs/cannon.md](docs/cannon.md) |
-| Kết quả tích vô hướng | [results/dot/README.md](results/dot/README.md), đối chứng [results/dot_recheck/README.md](results/dot_recheck/README.md) |
-| Kết quả nhân ma trận tuần tự | [results/matmul_seq/README.md](results/matmul_seq/README.md) |
-| Kết quả nhân ma trận song song | [results/matmul_omp/README.md](results/matmul_omp/README.md) |
-| Cách nhóm dùng AI và kiểm chứng | [AI_USAGE.md](AI_USAGE.md) |
+| Dữ liệu đầu vào và dữ liệu mẫu | [data/README.md](data/README.md) |
+| Kết quả đo và đánh giá từng phần | [results/README.md](results/README.md) |
+| Đóng góp của thành viên | [CONTRIBUTIONS.md](CONTRIBUTIONS.md) |
+| Công khai việc sử dụng AI | [AI_USAGE.md](AI_USAGE.md) |
 
-## Cây thư mục và người phụ trách
+## Cấu trúc thư mục
 
 ```text
-Parallel-Computing-Cannon/
-├── CMakeLists.txt                Cả nhóm · build và đăng ký kiểm thử
-├── README.md                     Cả nhóm · hướng dẫn build, test và tái lập
-├── AI_USAGE.md                   Cả nhóm · ghi cách dùng và kiểm chứng AI
-├── CONTRIBUTIONS.md              Cả nhóm · ghi phần việc, commit và PR
-├── requirements.txt              Giang · thư viện Python cho vẽ biểu đồ
-├── include/
-│   ├── dot_product.hpp           Giang · khai báo hàm tích vô hướng
-│   ├── bench_config.hpp          Giang · tham số và cột dữ liệu đo chung
-│   ├── bench_time.hpp            Giang · đo init, compute, I/O và tổng
-│   ├── input_generator.hpp       Giang · sinh vector và ma trận theo seed
-│   ├── matmul.hpp                Hoàng Anh · giao diện ma trận tuần tự
-│   ├── matmul_tile.hpp           Hoàng Anh · hàm tính tile dùng chung
-│   ├── matmul_omp.hpp            Minh · khai báo hai hàm OpenMP
-│   └── matmul_verify.hpp         Minh · kiểm chứng kết quả ma trận
-├── src/
-│   ├── dot_product.cpp           Giang · vector tuần tự và OpenMP
-│   ├── matmul_seq.cpp            Hoàng Anh · i–j–k, i–k–j, chia block và SIMD
-│   ├── matmul_omp.cpp            Minh · chia dải hàng và chia ô 2D
-│   └── matmul_verify.cpp         Minh · kiểm tra toàn bộ, kiểm tra mẫu và Freivalds
-├── apps/
-│   ├── dot_bench.cpp             Giang · chương trình đo vector
-│   └── matmul_bench.cpp          Hoàng Anh và Minh · chương trình đo ma trận
-├── tests/
-│   ├── test_dot_product.cpp      Giang · kiểm thử vector
-│   ├── test_dot_bench_cli.py     Giang · kiểm thử CLI vector
-│   ├── test_benchmark_tools.py   Giang · kiểm thử runner, thống kê, môi trường, ảnh
-│   ├── matrix_cases.hpp          Hoàng Anh · ca tính tay cho cả hai bản ma trận
-│   ├── test_matmul_seq.cpp       Hoàng Anh · kiểm thử tuần tự và tile biên
-│   ├── test_openmp.cpp           Minh · kiểm tra số luồng OpenMP thực tế
-│   ├── test_matmul_omp.cpp       Minh · kiểm thử hai cách phân hoạch
-│   ├── test_matmul_verify.cpp    Minh · kiểm thử kiểm chứng ma trận
-│   └── test_scaling.py           Minh · kiểm thử speedup, efficiency và ảnh
-├── configs/
-│   ├── dot.json                  Giang · bộ đo vector
-│   ├── smoke.json                Giang · bộ đo nhỏ kiểm tra quy trình
-│   ├── matmul_seq.json           Hoàng Anh · vòng lặp, block và SIMD
-│   ├── matmul_seq_ijk_2048.json  Hoàng Anh · đo lại ijk ở n = 2048
-│   ├── matmul_omp.json           Minh · bộ đo song song chính thức
-│   └── matmul_omp_small.json     Minh · chạy thử tích hợp
-├── scripts/
-│   ├── run_benchmarks.py         Giang · chạy lặp và xuất dữ liệu từng lượt
-│   ├── bench_common.py           Giang · cột CSV và hàm dùng chung
-│   ├── environment_info.py       Giang · ghi thông tin máy và runtime
-│   ├── summarize.py              Giang · tính median, min và max
-│   ├── plot_timing.py            Giang · vẽ thời gian và ảnh tách thời gian
-│   ├── run_matmul_benchmarks.py  Minh · runner riêng cho bộ ma trận song song
-│   └── scaling.py                Minh · tính và vẽ speedup, efficiency
-├── data/mau/README.md            Giang và Hoàng Anh · nơi đặt dữ liệu mẫu nhỏ
-├── results/                      Cả nhóm · CSV, ảnh và đánh giá từ số đo thực tế
-└── docs/
-    ├── report.md                 Minh · báo cáo tổng hợp
-    ├── pcam.md                   Cả nhóm · thiết kế PCAM
-    ├── benchmark.md              Giang · quy ước đo dùng chung
-    ├── simd.md                   Hoàng Anh · cách khảo sát SIMD
-    └── cannon.md                 Minh · tìm hiểu thuật toán Cannon
+.
+├── include/                 Khai báo thư viện
+│   ├── dot_product.hpp          tích vô hướng tuần tự và OpenMP
+│   ├── matmul.hpp               nhân ma trận tuần tự
+│   ├── matmul_tile.hpp          hàm tính một ô kết quả, dùng chung cho mọi bản
+│   ├── matmul_omp.hpp           nhân ma trận song song rows và tiles
+│   ├── matmul_verify.hpp        kiểm chứng kết quả nhân ma trận
+│   ├── input_generator.hpp      sinh vector và ma trận theo seed
+│   ├── bench_config.hpp         tham số và cột dữ liệu đo chung
+│   └── bench_time.hpp           đo thời gian khởi tạo, tính toán, I/O và tổng
+├── src/                     Cài đặt tương ứng
+├── apps/                    Chương trình đo, mỗi lần chạy in một dòng CSV
+│   ├── dot_bench.cpp
+│   └── matmul_bench.cpp
+├── tests/                   Kiểm thử C++ (CTest) và Python
+├── configs/                 Cấu hình bộ đo
+│   ├── dot.json                 tích vô hướng
+│   ├── matmul_seq.json          ma trận tuần tự: thứ tự vòng lặp, block, SIMD
+│   ├── matmul_seq_ijk_2048.json đo lại ijk ở n = 2048
+│   ├── matmul_omp.json          ma trận song song
+│   └── smoke.json               bộ nhỏ kiểm tra quy trình
+├── scripts/                 Công cụ thí nghiệm (Python)
+│   ├── run_benchmarks.py        chạy lặp, trộn thứ tự, ghi CSV và thông tin môi trường
+│   ├── summarize.py             median, min, max theo cấu hình
+│   ├── plot_timing.py           ảnh thời gian và ảnh tách thời gian
+│   ├── scaling.py               speedup, efficiency và ảnh
+│   ├── environment_info.py      thông tin CPU, RAM, nguồn điện, OpenMP
+│   └── bench_common.py          cột CSV và hàm dùng chung
+├── data/                    Mô tả dữ liệu đầu vào (dữ liệu được sinh, không lưu tệp lớn)
+├── results/                 Số liệu đo chính thức (CSV, JSON), ảnh và đánh giá
+│   ├── dot/   dot_recheck/   matmul_seq/   matmul_omp/
+├── docs/                    Báo cáo, PCAM, quy ước đo, SIMD, Cannon
+├── CMakeLists.txt
+└── requirements.txt         Thư viện Python
 ```
 
-## Quy trình làm việc trên Git
+## Yêu cầu hệ thống
 
-Cả nhóm làm trực tiếp trên `main`. Bấm Pull trước khi bắt đầu, commit sớm rồi Sync ngay; trước khi Sync, số commit đi lên phải bằng số commit vừa tạo. Mỗi máy đặt `git config pull.rebase true` để không sinh commit gộp. Không force push và không sửa commit đã push. Tên commit ngắn, không chứa mã việc. Mỗi việc có dùng AI thêm một mục vào cuối `AI_USAGE.md`.
+- Compiler C++17 hỗ trợ OpenMP (đã dùng GCC 12.1, 15.2 và 16.2).
+- CMake 3.16 trở lên và Ninja.
+- Python 3.9 trở lên, cài thư viện bằng `python -m pip install -r requirements.txt`.
 
-## Build và kiểm thử toàn project
+Trên Windows nên dùng MinGW-w64 với Ninja để tránh lỗi MinGW Makefiles với đường dẫn
+có dấu. Riêng MinGW-w64 GCC 12.1: đặt `libgomp-1.dll` của MSYS2 cạnh các tệp `.exe`
+trong thư mục build, vì runtime đi kèm compiler này làm các test OpenMP dừng với mã
+`0xc0000374`.
 
-Cần compiler C++17 hỗ trợ OpenMP, CMake và Ninja trong PATH. Trên Windows, dùng
-GCC/MinGW và Ninja để tránh lỗi MinGW Makefiles với đường dẫn có dấu.
+## Build và kiểm thử
 
 ```powershell
 cmake -S . -B build/release -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build/release --parallel 4
 ctest --test-dir build/release --output-on-failure
+python -m pytest tests
 ```
 
-CMake tạo thư viện vector/ma trận tuần tự/song song và hai chương trình đo,
-đăng ký kiểm thử vector, ma trận và số luồng OpenMP. Smoke test chạy CLI ma trận
-chữ nhật với ijk/ikj, blocked SIMD off/on, rows/tiles và các chế độ kiểm chứng.
-CTest hiện có 18 test; test CLI vector chạy khi CMake tìm thấy Python.
+CTest có 18 test: kiểm thử thư viện vector và ma trận, số luồng OpenMP thực tế,
+kiểm chứng kết quả, và chạy thử hai chương trình đo với mọi thuật toán. Test CLI
+vector `dot_bench_cli` được đăng ký khi CMake tìm thấy Python. Khi chạy `pytest`
+trực tiếp, đặt biến môi trường `DOT_BENCH_EXE` trỏ tới `dot_bench.exe` để chạy luôn
+test này; nếu không, test được bỏ qua.
 
-## Chạy lặp, tổng hợp và vẽ thời gian
+## Tái lập thí nghiệm
 
-Các bộ đo chính thức dùng runner `scripts/run_benchmarks.py`, rồi `summarize.py`,
-`plot_timing.py` và `scaling.py`. CSV có cột build_id để phân biệt binary và cấu hình
-build. Lệnh tái lập đúng từng bộ đo nằm ở mục "Tái lập" trong README của thư mục kết quả.
+Quy trình chung cho mọi bộ đo:
 
-Cài thư viện vẽ biểu đồ bằng Python 3.9 trở lên:
+1. `run_benchmarks.py` chạy mỗi cấu hình 5 lần sau một lượt warmup, trộn thứ tự các
+   lượt, ghi CSV từng lượt và tệp `*.environment.json` (CPU, RAM, số lõi, hệ điều
+   hành, compiler, cờ build, phiên bản OpenMP, chế độ nguồn).
+2. `summarize.py` tính median, min và max theo cấu hình.
+3. `plot_timing.py` vẽ thời gian; `--mode stacked` tách khởi tạo, tính toán và I/O.
+4. `scaling.py` tính speedup và efficiency rồi vẽ ảnh.
+
+Ví dụ với bộ đo tích vô hướng:
 
 ```powershell
-python -m pip install -r requirements.txt
-python tests/test_benchmark_tools.py
-```
-
-Sau khi build CMake/Ninja, chạy vector (ba kích thước theo kế hoạch, 5 mẫu mỗi cấu hình):
-
-```powershell
-python scripts/run_benchmarks.py --config configs/dot.json --exe build/release/dot_bench.exe --output results/dot_new.csv --build-flags="CMake Release: -O3 -DNDEBUG -fopenmp"
-python scripts/summarize.py results/dot_new.csv --output results/dot_new_summary.csv
+python scripts/run_benchmarks.py --config configs/dot.json --exe build/release/dot_bench.exe --output results/dot_new_raw.csv --build-flags="CMake Release: -O3 -DNDEBUG -fopenmp"
+python scripts/summarize.py results/dot_new_raw.csv --output results/dot_new_summary.csv
 python scripts/plot_timing.py results/dot_new_summary.csv --output results/dot_new_timing.png
+python scripts/scaling.py results/dot_new_raw.csv --output results/dot_new_scaling.csv --plot-dir results
 ```
 
-Chạy ma trận nhỏ để kiểm tra quy trình, có mốc blocked mặc định cho scaling:
+Ma trận tuần tự chọn từng study bằng `--study loop_order`, `block_sweep`, `simd_pair`
+hoặc `omp_baseline`. Thêm `--dry-run` để xem trước danh sách lượt đo:
 
 ```powershell
-python scripts/run_benchmarks.py --config configs/smoke.json --exe build/release/matmul_bench.exe --output results/matrix_new.csv --build-flags="CMake Release: -O3 -DNDEBUG; matmul_seq: -fopenmp-simd -DMATMUL_ENABLE_OMP_SIMD=1; runtime: -fopenmp"
-python scripts/summarize.py results/matrix_new.csv --output results/matrix_new_summary.csv
-python scripts/plot_timing.py results/matrix_new_summary.csv --output results/matrix_new_timing.png
-python scripts/scaling.py results/matrix_new.csv --output results/matrix_new_scaling.csv
+python scripts/run_benchmarks.py --config configs/matmul_seq.json --study simd_pair --exe build/release/matmul_bench.exe --output results/simd_new_raw.csv --build-flags="<cờ build thực tế>" --dry-run
 ```
 
-Cờ build ở ví dụ dành cho GCC Release; phải sửa thành cờ thực tế nếu đổi compiler.
-Đổi tên output khi chạy lại, công cụ không ghi đè số liệu. Thư mục
-`results/verification/` có CSV và biểu đồ từ phép chạy kiểm chứng ngày 14/12/2026.
+Ma trận song song dùng `configs/matmul_omp.json`; runner tự thêm mốc `blocked`
+1 luồng để tính speedup. Để kiểm tra nhanh toàn bộ quy trình, dùng `configs/smoke.json`
+(chạy trong vài giây).
 
-Với cấu hình ma trận tuần tự hiện có, chọn `--study loop_order`, `block_sweep`,
-`simd_pair` hoặc `omp_baseline`. Xem trước cấu hình để tránh chạy bộ lớn ngoài ý muốn:
+Lệnh tái lập đúng từng bộ số liệu chính thức, kể cả cờ build, nằm ở mục "Tái lập"
+trong README của thư mục kết quả tương ứng. Các công cụ không ghi đè tệp có sẵn:
+đặt tên output mới khi chạy lại. Chi tiết về phạm vi đo, chế độ gọi lặp
+`--mode repeated` và cách chọn mốc so sánh xem [docs/benchmark.md](docs/benchmark.md).
 
-```powershell
-python scripts/run_benchmarks.py --config configs/matmul_seq.json --study simd_pair --exe build/release/matmul_bench.exe --output results/simd.csv --build-flags="Cờ build thực tế" --dry-run
-```
+## Thư viện ngoài và giấy phép
 
-Bỏ `--dry-run` để đo. Ma trận song song dùng `configs/matmul_omp.json`, không cần
-`--study`; runner tự thêm baseline blocked theo cấu hình. Chọn số thread theo máy.
-Chi tiết quy ước, phạm vi đo và thống kê xem [tài liệu benchmark](docs/benchmark.md).
+Dự án không chép mã nguồn của bên thứ ba. Các thành phần bên ngoài chỉ được dùng
+qua compiler hoặc trình quản lý gói:
 
-## Chạy thử tích hợp hai bản OpenMP
+| Thành phần | Dùng cho | Giấy phép |
+| --- | --- | --- |
+| OpenMP runtime `libgomp` (GCC) | Chạy song song | GPLv3 kèm GCC Runtime Library Exception |
+| Thư viện chuẩn C++ (`<random>`, `<chrono>`, ...) | Sinh dữ liệu, đo thời gian | GPLv3 kèm GCC Runtime Library Exception |
+| matplotlib | Vẽ biểu đồ | Matplotlib License (dựa trên PSF, kiểu BSD) |
+| CMake, Ninja | Build | BSD-3-Clause; Apache 2.0 |
 
-`configs/matmul_omp_small.json` chạy `rows`, `tiles` và mốc `blocked` trên ma trận nhỏ để kiểm tra trọn quy trình từ build, CTest, CSV gốc đến biểu đồ scaling. Lệnh, môi trường, kết quả và lưu ý khi đọc số liệu nằm trong [results/m09/README.md](results/m09/README.md).
+Các thuật toán và phương pháp lấy từ tài liệu học thuật, do nhóm tự cài đặt hoặc
+trình bày lại:
 
-Với MinGW-w64 g++ 12.1, đặt `libgomp-1.dll` của MSYS2 cạnh các tệp `.exe` trong thư mục build; runtime đi kèm compiler này làm ba test OpenMP dừng với mã `0xc0000374`.
+- PCAM: I. Foster, *Designing and Building Parallel Programs*, Addison-Wesley, 1995.
+- Kiểm chứng ngẫu nhiên trong `src/matmul_verify.cpp`: R. Freivalds, "Probabilistic
+  Machines Can Use Less Running Time", *IFIP Congress*, 1977.
+- Thuật toán Cannon trong `docs/cannon.md`: L. E. Cannon, *A Cellular Computer to
+  Implement the Kalman Filter Algorithm*, PhD thesis, Montana State University, 1969.
+- Đặc tả OpenMP: OpenMP Architecture Review Board, *OpenMP Application Programming
+  Interface*, phiên bản 4.5 (2015) trở lên.
 
-## Đo vector gọi lặp trong cùng tiến trình
+## Nhóm và quy trình làm việc
 
-Giữ chế độ runner mặc định cho phép đo một lần. Để khảo sát ứng dụng đã khởi tạo
-dữ liệu và gọi phép tính nhiều lần, dùng `--mode repeated` (hiện dành riêng vector):
+| Thành viên | Phụ trách |
+| --- | --- |
+| Nguyễn Đạt Minh | Nhân ma trận song song OpenMP, công cụ speedup, báo cáo tổng hợp |
+| Hoàng Anh | Nhân ma trận tuần tự, SIMD |
+| Giang | Tích vô hướng, hạ tầng đo, build CMake |
 
-```powershell
-python scripts/run_benchmarks.py --config configs/dot.json --exe build/verification/dot_bench.exe --output results/repeated_new_raw.csv --mode repeated --build-flags="CMake Release: -O3 -DNDEBUG -fopenmp"
-python scripts/summarize.py results/repeated_new_raw.csv --output results/repeated_new_summary.csv
-python scripts/scaling.py results/repeated_new_raw.csv --output results/repeated_new_scaling.csv --plot-dir results
-```
+Chi tiết đóng góp và commit của từng người: [CONTRIBUTIONS.md](CONTRIBUTIONS.md).
 
-Ở chế độ này setup được ghi riêng, total_s là mỗi lần gọi sau khởi tạo/warmup.
-Đọc docs/benchmark.md trước khi so với total_s của chế độ process.
-Xem results/dot_recheck/README.md cho dữ liệu đo lại và đối chứng đồng bộ cũ/mới.
-Kiểm tra CLI bổ sung chạy trong CTest với tên `dot_bench_cli` khi CMake tìm thấy Python. Chạy riêng bằng `python tests/test_dot_bench_cli.py build/verification/dot_bench.exe`, hoặc đặt biến môi trường `DOT_BENCH_EXE` trỏ tới `dot_bench.exe` rồi chạy `python -m pytest tests`. Không có đường dẫn này thì test được bỏ qua.
+Cả nhóm làm trực tiếp trên `main` với `git config pull.rebase true` để lịch sử không
+có commit gộp thừa. Pull trước khi bắt đầu, commit sớm rồi đồng bộ ngay; không force
+push và không sửa commit đã push. Mỗi việc có dùng AI được ghi thêm vào
+[AI_USAGE.md](AI_USAGE.md).

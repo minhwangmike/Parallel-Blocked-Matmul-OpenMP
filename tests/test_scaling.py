@@ -59,9 +59,9 @@ class ScalingTest(unittest.TestCase):
         return subprocess.run([sys.executable, str(ROOT / "scripts" / "scaling.py"), *map(str, arguments)],
                               capture_output=True, text=True, encoding="utf-8")
 
-    def test_default_mode_reproduces_committed_m09_output(self):
-        source = ROOT / "results" / "m09" / "matmul_omp_small_raw.csv"
-        expected = ROOT / "results" / "m09" / "matmul_omp_small_scaling.csv"
+    def test_default_mode_reproduces_committed_matmul_omp_output(self):
+        source = ROOT / "results" / "matmul_omp" / "matmul_omp_raw.csv"
+        expected = ROOT / "results" / "matmul_omp" / "matmul_omp_scaling.csv"
         results, warnings = scaling.compute_scaling(scaling.read_rows([source]))
         output = self.dir / "scaling.csv"
         scaling.write_csv(results, output)
@@ -94,8 +94,8 @@ class ScalingTest(unittest.TestCase):
         self.assertAlmostEqual(speedups["blocked"]["speedup_total"], 11.0 / 3.5)
         self.assertEqual((speedups["blocked"]["baseline_algorithm"], speedups["blocked"]["block"]), ("ijk", 64))
 
-    def test_comparison_matches_independent_medians_on_verification_data(self):
-        source = ROOT / "results" / "verification" / "matrix_raw.csv"
+    def test_comparison_matches_independent_medians_on_loop_order_data(self):
+        source = ROOT / "results" / "matmul_seq" / "loop_order_raw.csv"
         with source.open(newline="", encoding="utf-8") as handle:
             raw = list(csv.DictReader(handle))
         results, _, _ = self.compare([source], "algorithm=ijk", "algorithm=ikj")

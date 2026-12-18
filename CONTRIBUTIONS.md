@@ -1,17 +1,59 @@
-# Bàn giao tích hợp build của Giang
+# Đóng góp của thành viên
 
-Hoàn thiện CMake cho thư viện và chương trình vector, ma trận tuần tự/song song;
-liên kết OpenMP và đăng ký CTest. Bổ sung smoke test CLI ma trận chữ nhật,
-hai chế độ SIMD và hai cách phân hoạch song song. Giữ nguyên mã C++ của nhóm.
+Nhóm ba người, mỗi người phụ trách trọn một phần: cài đặt, kiểm thử, chạy đo,
+tính speedup và efficiency, viết đánh giá và thiết kế PCAM cho phần của mình.
+Mỗi người commit bằng tài khoản GitHub riêng; danh sách đầy đủ xem bằng
+`git log --no-merges --author=<tên>`.
 
-Theo yêu cầu người dùng, công cụ chạy lặp, thống kê, biểu đồ và số đo đã thêm
-ở commit trước được gỡ khỏi phiên bản hiện tại. Lịch sử commit được giữ lại.
-Codex hỗ trợ tích hợp và kiểm chứng; xem nhật ký AI_USAGE.md.
+| Thành viên | Tài khoản GitHub | Phần phụ trách | Số commit (không tính commit gộp) |
+| --- | --- | --- | --- |
+| Nguyễn Đạt Minh | minhwangmike (commit ghi tên `Nguyen Dat Minh` hoặc `Minhh`) | Nhân ma trận song song OpenMP, công cụ speedup, tổng hợp báo cáo | 21 |
+| Hoàng Anh | mizenk2508 | Nhân ma trận tuần tự và SIMD | 12 |
+| Giang | huonggiang9105 | Tích vô hướng, hạ tầng đo và build | 11 |
 
-## Bổ sung công cụ thí nghiệm — Giang
+## Nguyễn Đạt Minh: nhân ma trận song song
 
-Ngày 14/12/2026: cập nhật từ main mới nhất trước khi bổ sung runner chung,
-cấu hình vector/ma trận nhỏ, kiểm tra CSV, metadata build, thống kê median/min/max,
-biểu đồ thời gian và kiểm thử Python. Giữ nguyên nguồn C++, CMake, runner ma trận
-và script scaling của các thành viên khác. Số đo kiểm chứng trong results/verification.
-Nhánh giang/experiment-tools chờ người dùng review, tự commit và push.
+- Khởi tạo kho mã và khung dự án (19/11/2026).
+- Giao diện và cài đặt hai cách phân hoạch OpenMP: chia dải hàng (`rows`) và chia
+  ô 2D (`tiles`) trong [`src/matmul_omp.cpp`](src/matmul_omp.cpp).
+- Kiểm thử song song: đối chiếu trùng bit với bản tuần tự, chạy lặp, tham số sai,
+  số luồng thực tế ([`tests/test_matmul_omp.cpp`](tests/test_matmul_omp.cpp),
+  [`tests/test_openmp.cpp`](tests/test_openmp.cpp)).
+- Kiểm chứng kết quả ma trận bằng kiểm tra mẫu và Freivalds
+  ([`src/matmul_verify.cpp`](src/matmul_verify.cpp)).
+- Công cụ tính và vẽ speedup, efficiency [`scripts/scaling.py`](scripts/scaling.py)
+  cùng kiểm thử [`tests/test_scaling.py`](tests/test_scaling.py).
+- Bộ đo chính thức, phân tích và đánh giá
+  [`results/matmul_omp`](results/matmul_omp/README.md); PCAM phần ma trận song song.
+- Báo cáo tổng hợp [`docs/report.md`](docs/report.md), tài liệu Cannon
+  [`docs/cannon.md`](docs/cannon.md), rà soát và sửa lỗi tích hợp.
+
+## Hoàng Anh: nhân ma trận tuần tự
+
+- Giao diện và cài đặt `ijk`, `ikj`, nhân chia khối, hàm tính tile dùng chung
+  ([`src/matmul_seq.cpp`](src/matmul_seq.cpp), [`include/matmul_tile.hpp`](include/matmul_tile.hpp)).
+- Biến thể SIMD và khảo sát [`docs/simd.md`](docs/simd.md).
+- Chương trình đo [`apps/matmul_bench.cpp`](apps/matmul_bench.cpp) và cấu hình
+  [`configs/matmul_seq.json`](configs/matmul_seq.json).
+- Ca kiểm thử tính tay [`tests/matrix_cases.hpp`](tests/matrix_cases.hpp) và
+  [`tests/test_matmul_seq.cpp`](tests/test_matmul_seq.cpp).
+- Thống nhất mã máy nhân tile (`noinline`) để so sánh công bằng với bản song song.
+- Bộ đo chính thức, đo lại `ijk` ở `n = 2048`, speedup và đánh giá
+  [`results/matmul_seq`](results/matmul_seq/README.md); cơ sở thiết kế tuần tự trong PCAM.
+
+## Giang: tích vô hướng và hạ tầng đo
+
+- Giao diện đo chung, bộ sinh dữ liệu và tích vô hướng tuần tự, OpenMP
+  ([`src/dot_product.cpp`](src/dot_product.cpp), [`include/input_generator.hpp`](include/input_generator.hpp)).
+- Chương trình đo [`apps/dot_bench.cpp`](apps/dot_bench.cpp) và kiểm thử vector.
+- Build CMake và đăng ký CTest cho toàn dự án ([`CMakeLists.txt`](CMakeLists.txt)).
+- Công cụ thí nghiệm dùng chung: runner, thống kê, ghi thông tin môi trường, vẽ
+  thời gian và ảnh tách thời gian ([`scripts/`](scripts/), [`tests/test_benchmark_tools.py`](tests/test_benchmark_tools.py)).
+- Bộ đo chính thức, speedup, đánh giá và đo đối chứng sau tối ưu đồng bộ
+  ([`results/dot`](results/dot/README.md), [`results/dot_recheck`](results/dot_recheck/README.md));
+  PCAM phần tích vô hướng.
+
+## Sử dụng AI
+
+Mỗi việc có dùng AI được ghi trong [`AI_USAGE.md`](AI_USAGE.md): công cụ, nội dung
+nhờ hỗ trợ và cách người phụ trách kiểm chứng.

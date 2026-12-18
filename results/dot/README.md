@@ -22,7 +22,7 @@ cần cập nhật cấu hình và đo lại toàn bộ, không trộn số li�
 Mỗi cấu hình có 1 warmup ở tiến trình riêng và 5 mẫu đo; tất cả 90 dòng valid=1,
 repeat đúng 1..5 và actual_threads bằng requested_threads. Đã kiểm tra độc lập
 số mẫu, median,min,max từ CSV gốc. Tham chiếu và xuất CSV nằm ngoài total_s theo
-quy ước đo. Không dùng dữ liệu cũ trong results/verification cho bộ này.
+quy ước đo.
 
 Trước phép đo: cắm sạc, pin 93%, battery saver tắt; chọn High performance và
 khôi phục Balanced khi hoàn tất. Không chủ động chạy build/test song song với

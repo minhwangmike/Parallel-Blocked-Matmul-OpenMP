@@ -2,7 +2,7 @@
 
 Chạy ngày 17/12/2026 trên một máy, một binary Release build từ `main` tại commit
 `e4de2f3`, gồm noinline cho `matmul_tile_block` và bước kiểm chứng mẫu của
-`matmul_bench`. Bộ này thay thế số liệu chạy thử trong `results/m09`.
+`matmul_bench`.
 
 ## Dữ liệu bàn giao
 
@@ -319,10 +319,10 @@ song kết thúc khi luồng chậm nhất xong.
 ## Tái lập
 
 ```powershell
-cmake -S . -B build-m12 -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=D:/mingw64/bin/g++.exe
-cmake --build build-m12
-Copy-Item build-m04-m05/libgomp-1.dll build-m12/
-python scripts/run_benchmarks.py --config configs/matmul_omp.json --exe build-m12/matmul_bench.exe --output results/matmul_omp/matmul_omp_new_raw.csv --compiler D:/mingw64/bin/g++.exe --build-flags "CMake Release (MinGW-w64 GCC 12.1): -O3 -DNDEBUG -std=c++17; matmul_omp, matmul_bench: -fopenmp; matmul_seq: -fopenmp-simd -DMATMUL_ENABLE_OMP_SIMD=1"
+cmake -S . -B build/release -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=D:/mingw64/bin/g++.exe
+cmake --build build/release
+Copy-Item <libgomp-1.dll của MSYS2> build/release/
+python scripts/run_benchmarks.py --config configs/matmul_omp.json --exe build/release/matmul_bench.exe --output results/matmul_omp/matmul_omp_new_raw.csv --compiler D:/mingw64/bin/g++.exe --build-flags "CMake Release (MinGW-w64 GCC 12.1): -O3 -DNDEBUG -std=c++17; matmul_omp, matmul_bench: -fopenmp; matmul_seq: -fopenmp-simd -DMATMUL_ENABLE_OMP_SIMD=1"
 python scripts/summarize.py results/matmul_omp/matmul_omp_new_raw.csv --output results/matmul_omp/matmul_omp_new_summary.csv
 python scripts/plot_timing.py results/matmul_omp/matmul_omp_new_summary.csv --output results/matmul_omp/matmul_omp_new_compute.png --metric compute_s
 python scripts/plot_timing.py results/matmul_omp/matmul_omp_new_summary.csv --output results/matmul_omp/matmul_omp_new_total.png --metric total_s
