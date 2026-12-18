@@ -1,21 +1,20 @@
-# G01 — Giao diện đo dùng chung (đề xuất bàn giao)
+# Giao diện đo dùng chung
 
-G01–G03 cung cấp hợp đồng đo, khung build và hai hàm tích vô hướng.
-G04–G06 bổ sung test vector, sinh dữ liệu và chương trình đo vector.
-Runner và thống kê tiếp tục ở G08–G09.
-Hoàng Anh và Minh cần xác nhận hợp đồng trước khi nối chương trình ma trận.
+Tài liệu ghi quy ước đo của cả nhóm: tham số, cột CSV, phạm vi thời gian, runner,
+thống kê, kiểm chứng kết quả và scaling. Các chương trình và công cụ dưới đây đã
+được dùng cho bộ đo chính thức trong results/ (tổng hợp ở docs/report.md).
 
 ## Tham số thống nhất
 
 `BenchConfig` nằm trong include/bench_config.hpp, namespace parallel.
-CLI dự kiến cho các chương trình đo:
+CLI của hai chương trình đo:
 
 ```text
 dot_bench --algorithm seq|omp --n N --seed S --threads P
-matmul_bench --algorithm ijk|ikj|blocked|rows|tiles --m M --k K --n N --seed S --block B --threads P --simd default|off|on
+matmul_bench --algorithm ijk|ikj|blocked|rows|tiles --m M --k K --n N --seed S --block B --threads P --simd default|off|on --verify auto|full|sampled
 ```
 
-CLI vector đã triển khai ở G06; CLI ma trận là hợp đồng chờ H08/M05 tích hợp.
+Cả hai CLI đã triển khai và có smoke test trong CTest.
 Ma trận A=M×K, B=K×N, C=M×N, double theo hàng. Mỗi phiên bản dùng cùng đầu vào.
 Vector dùng n; m,k,block=0. Ma trận blocked/rows/tiles yêu cầu block>0.
 ijk/ikj không dùng block, ghi block=0. Bản tuần tự dùng threads=1.
@@ -39,9 +38,9 @@ không suy ra từ số lõi hoặc requested_threads.
 
 Warmup không tính vào dữ liệu thống kê. Tối thiểu 5 lượt hợp lệ mỗi cấu hình;
 không gộp khác seed, kích thước, block, thuật toán, số thread, SIMD hoặc build flags.
-Vector G08 dự kiến n=65536,1048576,16777216.
+Bộ đo vector dùng n=65536,1048576,16777216 (configs/dot.json).
 
-## G02/G03 — hợp đồng tích vô hướng
+## Hợp đồng tích vô hướng
 
 dot_seq(a,b) trả double. dot_omp(a,b,p) trả DotResult{value,threads}.
 Khác độ dài hoặc p<1 báo invalid_argument. Vector rỗng trả 0.
@@ -50,7 +49,7 @@ Kết quả có thể khác bit vì thứ tự cộng. Với test dữ liệu th
 abs(actual-reference) <= 1e-12 + 1e-9*abs(reference); dữ liệu triệt tiêu mạnh
 cần đánh giá sai số riêng. Không dùng -ffast-math cho kiểm chứng này.
 
-## Build khung G01
+## Build
 
 ```powershell
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
@@ -58,10 +57,12 @@ cmake --build build --config Release
 ctest --test-dir build -C Release --output-on-failure
 ```
 
-Khung đã có target dot_bench, test_dot_product và hai smoke test CLI vector.
-Test ma trận OpenMP chờ M04; G07 hoàn thiện tích hợp toàn nhóm.
+CMake tạo thư viện vector, ma trận tuần tự, ma trận OpenMP, kiểm chứng ma trận, hai
+chương trình đo và 18 test CTest (vector, ma trận tuần tự và OpenMP, kiểm chứng ma trận,
+số luồng OpenMP, smoke test CLI, test CLI vector bằng Python). Trên Windows nên dùng
+`-G Ninja` như README.md.
 
-## G04–G06: chạy và kiểm tra
+## Chạy và kiểm tra chương trình đo vector
 
 ```powershell
 ./build/dot_bench.exe --algorithm seq --n 65536 --seed 42 --threads 1
@@ -70,8 +71,8 @@ Test ma trận OpenMP chờ M04; G07 hoàn thiện tích hợp toàn nhóm.
 
 Với generator nhiều cấu hình của CMake, binary có thể nằm trong build/Release.
 CLI --help hiển thị các tham số. Mặc định seq, n=65536, seed=42, threads=1,
-repeat=1. --repeat là số thứ tự lượt đo, không phải yêu cầu chạy lặp; G08 phụ trách
-chạy nhiều lần. Mỗi tiến trình in một header và một dòng CSV, theo G01.
+repeat=1. --repeat là số thứ tự lượt đo, không phải yêu cầu chạy lặp; runner
+run_benchmarks.py chạy nhiều lần. Mỗi tiến trình in một header và một dòng CSV theo định dạng ở trên.
 Chỉ nhận các tùy chọn liệt kê; số âm, số vượt kiểu, tùy chọn lặp/không biết,
 thiếu giá trị và threads=0 gây exit code 1, lỗi ra stderr, không in CSV.
 Kết quả không đạt sai số gây exit code 2; đạt trả 0.
@@ -93,10 +94,10 @@ Timer dùng steady_clock. init_s gồm cấp phát và sinh a,b; compute_s gồm
 gọi dot_seq/dot_omp; total_s đo liên tục từ trước init đến sau compute, có overhead
 đồng hồ nhỏ. io_s=0 vì không đọc file trong phép đo. Kiểm chứng long double
 (nâng kiểu trước khi nhân) và in CSV nằm ngoài total_s. total_s không phải thời
-gian sống toàn bộ tiến trình. Không có warmup trong G06; runner G08 sẽ quản lý.
+gian sống toàn bộ tiến trình. Warmup do runner quản lý.
 abs_error <= 1e-12 + 1e-9*abs(reference) là tiêu chí valid cho dữ liệu [0,1).
 
-G04 kiểm thử tính tay=32, số âm, toàn 0, độ dài lẻ, rỗng, một phần tử,
+Test vector kiểm tra tính tay=32, số âm, toàn 0, độ dài lẻ, rỗng, một phần tử,
 kết quả triệt tiêu bằng 0, sai độ dài và thread không hợp lệ. Mỗi ca hợp lệ chạy
 seq và omp 1/2/4 thread. Dữ liệu sinh 100003 phần tử đối chiếu long double;
 kiểm tra lặp seed, khoảng giá trị, bố trí ma trận và overflow.
@@ -112,7 +113,8 @@ g++ -std=c++17 -O3 -Wall -Wextra -Wpedantic -Werror -fopenmp -I include src/dot_
 
 Ngày 10/12/2026: hai binary trên đã build và chạy bằng GCC 15.2.0. Test cũng
 đạt khi OMP_THREAD_LIMIT=2; yêu cầu 4 luồng được ghi nhận thực tế 2.
-CMake chưa được chạy trên máy này vì chưa có cmake trong PATH.
+Từ 14/12/2026 nhóm build và kiểm thử bằng CMake/Ninja; lệnh build tay ở trên chỉ
+dùng khi máy chưa có CMake.
 
 ## Quy trình chạy lặp và thống kê
 
