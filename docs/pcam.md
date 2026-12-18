@@ -53,7 +53,56 @@ cho thấy N nhỏ có thể dùng seq; với N lớn, omp 4 có median compute 
 các mức đã thử nhưng khoảng thời gian chồng lấn, còn total tốt nhất ở omp 8.
 Đây là nhận xét của một máy/bộ đo, chưa đủ để đặt ngưỡng tự động cho mọi máy.
 
+## Ma trận
+
+Đầu vào là hai ma trận `double` lưu theo hàng (**row-major**) `A` kích thước `m × k` và `B` kích thước `k × n`; đầu ra là ma trận `C` kích thước `m × n` với `C[i, j] = Σ_{p=0}^{k-1} A[i, p] × B[p, j]` theo giao diện [`include/matmul.hpp`](../include/matmul.hpp). Hai bản song song OpenMP (`matmul_rows`, `matmul_tiles` trong [`src/matmul_omp.cpp`](../src/matmul_omp.cpp)) dùng chung hạt nhân tính khối [`matmul_tile_block`](../src/matmul_seq.cpp) khai báo tại [`include/matmul_tile.hpp`](../include/matmul_tile.hpp).
+
+Phần dưới đây trình bày **cơ sở thiết kế tuần tự cho bước Agglomeration** (lý do chọn thứ tự vòng lặp `i–k–j` bên trong tile, kích thước tile `B = 64` và đóng gói kernel SIMD/noinline). Các bước `Partitioning`, `Communication`, `Mapping` và phần gom việc cho hai phương án song song `rows`/`tiles` sẽ được ghép bổ sung trực tiếp vào mục này ở bước thiết kế PCAM ma trận song song.
+
+### Agglomeration — gom việc (cơ sở thiết kế tuần tự)
+
+Ở mức phân rã mịn nhất, mỗi phần tử `C[i, j]` cần `k` phép nhân–cộng (tổng `m · k · n` phép FMA, xấp xỉ `2 · m · k · n` phép toán dấu phẩy động). Nếu thực hiện trực tiếp theo từng phần tử hoặc theo thứ tự `i–j–k` chuẩn, dữ liệu `B` bị truy cập rời rạc theo cột và không tái sử dụng được trong bộ nhớ đệm. Thiết kế gom công việc theo từng **tile khối con `B × B`** (phần biên không chia hết được cắt bằng `std::min(tile_size, m - row)`, tương tự theo `k` và `n`) và tính từng tile bằng thứ tự vòng lặp `i–k–j`.
+
+#### 1. Lý do chọn thứ tự vòng lặp `i–k–j` bên trong tile
+
+- **Loại bỏ truy cập theo cột của `i–j–k`:** trong [`matmul_ijk`](../src/matmul_seq.cpp), vòng trong cùng theo `p` đọc `B[p * n + j]` với bước nhảy `8n` byte, chỉ dùng 1 trong 8 phần tử `double` của mỗi cache line `64 B`. Tại `n = 1024` (bước nhảy `8 KiB`) và `n = 2048` (bước nhảy `16 KiB`), bước nhảy là bội lũy thừa 2 của kích thước 1 way L1D (`4 KiB` trên cả lõi P `48 KiB / 12-way` và lõi E `32 KiB / 8-way` của máy đo i9-13900H) và nhảy qua 4 trang `4 KiB` mỗi bước, gây xung đột tập cache (set-conflict miss) và TLB thrashing. Hiệu năng hiệu dụng (`2 · n^3 / median(compute_s)`) sụp từ `3,54 GFLOP/s` (`n = 256`) xuống `0,75 GFLOP/s` (`n = 1024`) và còn `0,20 GFLOP/s` (`loop_order`, median `86,982 s`) hoặc `0,16 GFLOP/s` (`ijk_2048` đo lại, median `107,550 s`) tại `n = 2048` ([`loop_order_summary.csv`](../results/matmul_seq/loop_order_summary.csv), [`ijk_2048_summary.csv`](../results/matmul_seq/ijk_2048_summary.csv)).
+- **Tận dụng cục bộ không gian bằng `i–k–j`:** trong [`matmul_ikj`](../src/matmul_seq.cpp) và [`matmul_tile_block`](../src/matmul_seq.cpp), vòng trong cùng chạy theo `j` với `a_ip = A[i * lda + p]` giữ trong thanh ghi; cả `b_row[j]` và `c_row[j]` đều đọc/ghi liên tiếp bước nhảy 1 (`stride-1`), dùng hết 8 phần tử trên mỗi cache line `64 B`, thuận lợi cho hardware prefetcher tuyến tính và vector hóa SIMD. Riêng bước đổi sang `ikj` tăng tốc `compute_s` đạt **`2,50×`** (`n = 256`), **`9,12×`** (`n = 1024`) và **`23,31×`** (`loop_order`) / **`28,82×`** (`ijk_2048` đo lại) ở `n = 2048` ([`loop_order_speedup.csv`](../results/matmul_seq/loop_order_speedup.csv), [`loop_order_2048_rerun_speedup.csv`](../results/matmul_seq/loop_order_2048_rerun_speedup.csv); ngay cả với mốc bảo thủ `min(ijk) = 36,044 s` trong `loop_order`, `ikj` vẫn nhanh hơn `10,08×`).
+- **Duy trì cục bộ thời gian bằng chia khối (`blocked`) khi vượt dung lượng L3:** ở `n = 256` (3 ma trận `1,5 MiB`) và `n = 1024` (`B` nặng `8 MiB`, 3 ma trận `24 MiB` đúng biên L3 `24 MiB` của i9-13900H), `blocked (B = 64)` chỉ nhỉnh hơn `ikj` nhẹ trong cùng `loop_order` (`1,12×` ở `256` và `1,03×` ở `1024`). Nhưng khi lên `n = 2048`, riêng `B` nặng **`32 MiB > L3 (24 MiB)`** (3 ma trận `96 MiB`): mỗi hàng `i` của `ikj` phải quét lại toàn bộ `B`, làm hiệu năng tụt xuống `4,60 GFLOP/s`. Chia khối `B = 64` thu gọn tập làm việc còn `96 KiB` bất kể `n`, tái sử dụng mỗi phần tử `A_tile`, `B_tile` tới `64` lần; nhờ đó trong cùng `loop_order`, `blocked (B = 64)` nhanh hơn `ikj` **`1,49×`** tại `n = 2048` (`2504,5 ms` so với `3731,3 ms`, đạt `34,73×` so với `loop_order` `ijk` và `42,94×` so với `ijk_2048` đo lại, hoặc `15,10×` theo mốc bảo thủ `min(ijk)`).
+- **Gom trọn vòng tích lũy `p` cho từng ô `C_tile`:** trong `compute_tile_with_kernel` ([`src/matmul_seq.cpp`](../src/matmul_seq.cpp), tương ứng `compute_output_tile` của [`src/matmul_omp.cpp`](../src/matmul_omp.cpp)), một ô `C_tile` được đặt về `0` một lần rồi cộng dồn qua toàn bộ chiều `k` theo từng bước `B`. Cách gom này vừa giữ `C_tile` trong cache suốt quá trình tích lũy, vừa biến mỗi ô `C_tile` thành đơn vị ghi độc lập để các luồng song song không phải đồng bộ hay ghi trùng vùng nhớ.
+
+#### 2. Lý do chọn kích thước tile `B = 64`
+
+Với khối vuông `B × B` kiểu `double`, dung lượng một khối là `8 · B^2` byte, tập làm việc 3 khối (`A_tile`, `B_tile`, `C_tile`) là `24 · B^2` byte, chiều dài một hàng tile là `8B` byte (`B / 8` cache line `64 B`), và tổng số lần gọi kernel `noinline` cho ma trận vuông `n × n` là `⌈n / B⌉^3`. Đối chiếu số đo trong cùng phiên [`block_sweep_summary.csv`](../results/matmul_seq/block_sweep_summary.csv) và [`block_speedup.csv`](../results/matmul_seq/block_speedup.csv) (i9-13900H: L1D `48 KiB`/lõi P, `32 KiB`/lõi E; L2 `1,25 MiB`/lõi P, `2 MiB`/cụm 4 lõi E; L3 `24 MiB`):
+
+| Block `B` | 1 khối / 3 khối | Hàng tile | Số lần gọi (`n=2048`) | Median `compute_s`: `256 / 1024 / 2048` (ms) | Chênh so với `B=64` (`n=2048`) | Speedup vs `ijk` (`n=2048`)* |
+| ---: | --- | --- | ---: | --- | ---: | ---: |
+| 16 | `2 KiB` / `6 KiB` | `128 B` (2 line) | `2 097 152` | `5,787` / `315,013` / `2962,198` | `+45,1%` | `29,36×` |
+| 32 | `8 KiB` / `24 KiB` | `256 B` (4 line) | `262 144` | `3,442` / `262,756` / `2337,161` | `+14,5%` | `37,22×` |
+| **64** | **`32 KiB` / `96 KiB`** | **`512 B` (8 line)** | **`32 768`** | **`2,927` / `239,229` / `2040,930`** | **`0,0%` (tốt nhất)** | **`42,62×`** |
+| 128 | `128 KiB` / `384 KiB` | `1024 B` (16 line) | `4 096` | `3,449` / `246,944` / `2442,586` | `+19,7%` | `35,61×` |
+
+*\*Cột Speedup lấy từ [`block_speedup.csv`](../results/matmul_seq/block_speedup.csv) (dùng `source=block_sweep_raw.csv` so với mốc `ijk` trong `loop_order_raw.csv`, median `86,982 s`); vì `blocked (B = 64)` trong `loop_order` chậm hơn `block_sweep` `22,7%` do chạy sau cùng kéo dài `531 s`, khi so sánh giữa các block với nhau chỉ dùng cùng một phiên `block_sweep`.*
+
+- **`B = 16` quá mịn:** 3 khối (`6 KiB`) lọt gọn L1D nhưng mỗi phần tử chỉ tái sử dụng 16 lần, hàng ngắn `128 B` bất lợi cho vector hóa + unroll và phải chịu tới `2 097 152` lần gọi hàm `noinline` ở `n = 2048`, chậm hơn `B = 64` từ `+31,7%` (`1024`) đến `+45,1%` (`2048`) và `+97,7%` (`256`).
+- **`B = 32` giảm mạnh chi phí gọi nhưng chưa tối ưu:** 3 khối (`24 KiB`) vừa L1D cả lõi P lẫn lõi E, nhưng số lần gọi kernel vẫn gấp `8×` và mức tái sử dụng dữ liệu mỗi tile chỉ bằng một nửa `B = 64`, nên chậm hơn `B = 64` khoảng `+9,8%` (`1024`) đến `+14,5%` (`2048`).
+- **`B = 64` đạt điểm cân bằng tốt nhất ở cả ba kích thước:** một khối `C_tile` (`32 KiB`) cùng các hàng `B_tile` đang đọc vừa L1D `48 KiB` của lõi P, toàn bộ tập làm việc `96 KiB` nằm thoải mái trong L2 (`1,25 MiB` lõi P / `2 MiB` cụm lõi E), chiều dài hàng `512 B` (8 cache line) khai thác tốt đường ống vector hóa và số lần gọi kernel chỉ còn `32 768`. Tại `n = 2048`, `B = 64` đạt tốc độ nhanh nhất (`2040,9 ms`, `8,42 GFLOP/s`) với độ phân tán thấp (`max/min = 1,03`).
+- **`B = 128` tràn L1D:** dù 3 khối (`384 KiB`) vẫn vừa L2, chỉ riêng một khối `128 KiB` đã vượt `2,67×` L1D lõi P (`48 KiB`) và `4×` L1D lõi E (`32 KiB`). Trong vòng lặp `p`, `C_tile` bị đẩy khỏi L1D rồi nạp lại từ L2, làm thời gian tăng `+19,7%` so với `B = 64` ở `n = 2048` (`7,03 GFLOP/s`).
+- **Tác động tới độ mịn song song:** chọn `B = 64` tối ưu hiệu năng từng luồng nhưng giảm số đơn vị công việc khi `n` nhỏ hoặc vừa (ví dụ tại `n = 512`, `B = 64` chỉ có `8` dải hàng và `64` ô 2D, còn `B = 32` có `16` dải hàng và `256` ô 2D). Do đó [`configs/matmul_omp.json`](../configs/matmul_omp.json) giữ cặp `blocks = [32, 64]` để đánh giá sự đánh đổi giữa hiệu năng mỗi tile và độ mịn cân bằng tải khi nhiều luồng chạy đồng thời.
+
+#### 3. Vector hóa SIMD, đóng gói kernel dùng chung và tỷ trọng thời gian tính
+
+- **Hiệu quả SIMD ở vòng `j`:** nhờ truy cập `stride-1` trên `b_row` và `c_row`, vòng `j` trong `matmul_tile_block_simd` (`#pragma omp simd` + con trỏ `restrict`) nhanh hơn bản tắt vector hóa `matmul_tile_block_nosimd` đạt **`2,16×`** (`n = 256`), **`1,61×`** (`n = 1024`) và **`1,72×`** (`n = 2048`, `1993,6 ms` so với `3434,3 ms`, nguồn [`simd_speedup.csv`](../results/matmul_seq/simd_speedup.csv)). Báo cáo `-fopt-info-vec-optimized` của GCC `16.2.0` (đối chiếu [`docs/simd.md`](simd.md)) xác nhận với cờ Release mặc định (`-O3`, không thêm `-mavx2`/`-march=native`), cả `matmul_tile_block_simd` lẫn kernel dùng chung `matmul_tile_block` đều được vector hóa bằng vector **16 byte (SSE2, 2 `double`/lệnh) kèm unroll factor 2**; chênh lệch giữa `simd=on` (`1993,6 ms`) và `block_sweep` `simd=default` (`2040,9 ms`) ở `n = 2048` chỉ `2,4%`.
+- **Thống nhất mã máy bằng `MATMUL_NOINLINE`:** định nghĩa [`matmul_tile_block`](../src/matmul_seq.cpp) gắn `__attribute__((noinline, noclone))` trên GCC (và `__declspec(noinline)` trên MSVC) để `matmul_tile`, `matmul_rows` và `matmul_tiles` gọi cùng một bản mã máy thay vì bị trình biên dịch inline khác nhau giữa bản tuần tự và OpenMP. Ràng buộc này giữ phép so sánh speedup công bằng, đồng thời là một phần lý do khiến `B = 16` chịu overhead gọi hàm lớn và củng cố việc chọn `B = 64`.
+- **Tỷ trọng `compute_s` áp đảo ở kích thước lớn:** biểu đồ tách thời gian trong [`results/matmul_seq/README.md`](../results/matmul_seq/README.md) cho thấy khởi tạo `O(n^2)` giảm từ `14,5–14,8%` tổng thời gian (`n = 256`) xuống còn **`1,7–1,8%`** tại `n = 2048` (`io_s = 0`). Vì tính toán `O(n^3)` chiếm gần như toàn bộ `total_s`, tối ưu gom việc theo tile mang lại lợi ích trực tiếp cho toàn chương trình (khác với bài tích vô hướng có khởi tạo `O(n)` chiếm tỷ trọng lớn).
+
+#### 4. Giới hạn và phạm vi áp dụng
+
+- Lựa chọn `B = 64` và các tỉ số tăng tốc trên được rút ra từ **một máy đo (Intel Core i9-13900H, GCC 16.2.0 Release, vector 16-byte SSE2, không ghim lõi)**. Trên máy có cấu trúc cache L1/L2 khác, bật tập lệnh AVX2/AVX-512 (`-mavx2` / `-march=native`), hoặc khi nhiều luồng chia sẻ cùng L2/L3 (như cụm lõi E dùng chung L2 và toàn CPU dùng chung L3), kích thước tile tối ưu cần kiểm chứng trực tiếp trên máy chạy song song và không so thời gian tuyệt đối giữa các máy khác nhau.
+- Thiết kế hiện dùng một cấp chia khối đơn giản, **không** cấp phát bộ đệm phụ để đóng gói lại (packing) `A_tile`/`B_tile` nhằm giữ mã gọn, không phát sinh chi phí bộ nhớ phụ trong kernel và dễ kiểm chứng tính đúng (`max abs_error = 2,88e-12` trên toàn bộ 140 mẫu tuần tự).
+
 ## Kiểm chứng và liên kết
+
+### Tích vô hướng
 
 - [Test vector và generator](../tests/test_dot_product.cpp): ca tính tay, âm,
   zero, lẻ, rỗng, sai độ dài, nhiều mức thread và tham chiếu long double.
@@ -65,5 +114,15 @@ các mức đã thử nhưng khoảng thời gian chồng lấn, còn total tố
 - [Đối chứng sau tối ưu đồng bộ](../results/dot_recheck/README.md): số đo với
   mã `master` + `nowait` mô tả ở trên.
 
-Tài liệu này chỉ bổ sung thiết kế tích vô hướng; phần thiết kế ma trận do các
-thành viên phụ trách ma trận tiếp tục ghép vào cùng tài liệu.
+### Ma trận (cơ sở tuần tự)
+
+- [Giao diện tuần tự](../include/matmul.hpp), [giao diện tile dùng chung](../include/matmul_tile.hpp)
+  và [cài đặt nhân ma trận tuần tự](../src/matmul_seq.cpp): `matmul_ijk`, `matmul_ikj`,
+  `matmul_tile_block` (`noinline`) và cặp biến thể SIMD.
+- [Kiểm thử ma trận tuần tự và tile biên](../tests/test_matmul_seq.cpp): ca tính tay,
+  ma trận chữ nhật/lẻ, block lớn hơn kích thước ma trận và tái sử dụng bộ đệm `C`.
+- [Khảo sát SIMD và báo cáo compiler](simd.md): cấu hình cờ báo cáo vector hóa và kết quả kiểm chứng.
+- [Kết quả và đánh giá ma trận tuần tự](../results/matmul_seq/README.md): bảng median/min–max,
+  ảnh tách thời gian, speedup `loop_order`/`block_sweep`/`simd_pair`, phân tích cache L1/L2/L3 và giới hạn phép đo.
+
+Tài liệu này hiện gồm thiết kế PCAM hoàn chỉnh cho tích vô hướng và cơ sở thiết kế tuần tự (bước Agglomeration) cho nhân ma trận; các bước PCAM song song cho hai phương án `rows` và `tiles` sẽ được ghép tiếp vào mục **Ma trận**.
