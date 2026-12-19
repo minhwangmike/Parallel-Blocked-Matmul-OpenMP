@@ -28,7 +28,6 @@ Phân tích đầy đủ, môi trường đo và đối chiếu từng yêu cầ
 | Thiết kế PCAM cho cả hai bài | [docs/pcam.md](docs/pcam.md) |
 | Quy ước đo, định dạng CSV, thống kê, speedup | [docs/benchmark.md](docs/benchmark.md) |
 | Khảo sát SIMD | [docs/simd.md](docs/simd.md) |
-| Thuật toán Cannon và so sánh với cách chia ô 2D | [docs/cannon.md](docs/cannon.md) |
 | Dữ liệu đầu vào và dữ liệu mẫu | [data/README.md](data/README.md) |
 | Kết quả đo và đánh giá từng phần | [results/README.md](results/README.md) |
 | Đóng góp của thành viên | [CONTRIBUTIONS.md](CONTRIBUTIONS.md) |
@@ -68,7 +67,7 @@ Phân tích đầy đủ, môi trường đo và đối chiếu từng yêu cầ
 ├── data/                    Mô tả dữ liệu đầu vào (dữ liệu được sinh, không lưu tệp lớn)
 ├── results/                 Số liệu đo chính thức (CSV, JSON), ảnh và đánh giá
 │   ├── dot/   dot_recheck/   matmul_seq/   matmul_omp/
-├── docs/                    Báo cáo, PCAM, quy ước đo, SIMD, Cannon
+├── docs/                    Báo cáo, PCAM, quy ước đo, SIMD
 ├── CMakeLists.txt
 └── requirements.txt         Thư viện Python
 ```
@@ -153,8 +152,6 @@ trình bày lại:
 - PCAM: I. Foster, *Designing and Building Parallel Programs*, Addison-Wesley, 1995.
 - Kiểm chứng ngẫu nhiên trong `src/matmul_verify.cpp`: R. Freivalds, "Probabilistic
   Machines Can Use Less Running Time", *IFIP Congress*, 1977.
-- Thuật toán Cannon trong `docs/cannon.md`: L. E. Cannon, *A Cellular Computer to
-  Implement the Kalman Filter Algorithm*, PhD thesis, Montana State University, 1969.
 - Đặc tả OpenMP: OpenMP Architecture Review Board, *OpenMP Application Programming
   Interface*, phiên bản 4.5 (2015) trở lên.
 

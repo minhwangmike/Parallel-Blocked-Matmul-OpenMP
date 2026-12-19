@@ -16,7 +16,7 @@ Công cụ dùng chung: chương trình đo [`apps/dot_bench.cpp`](../apps/dot_b
 
 | Yêu cầu | Cách đáp ứng | Minh chứng |
 | --- | --- | --- |
-| Thiết kế theo PCAM | 4 bước Partitioning, Communication, Agglomeration, Mapping cho tích vô hướng và cho nhân ma trận (`rows`, `tiles`), kèm số liệu đo đối chiếu | [`docs/pcam.md`](pcam.md); tham khảo thêm [`docs/cannon.md`](cannon.md) |
+| Thiết kế theo PCAM | 4 bước Partitioning, Communication, Agglomeration, Mapping cho tích vô hướng và cho nhân ma trận (`rows`, `tiles`), kèm số liệu đo đối chiếu | [`docs/pcam.md`](pcam.md) |
 | Cài đặt bản tuần tự và bản song song | Vector: `dot_seq`, `dot_omp`. Ma trận: `matmul_ijk`, `matmul_ikj`, `matmul_tile` (chia khối, có biến thể SIMD) và `matmul_rows`, `matmul_tiles` | Mã nguồn ở mục 1; kiểm thử trong [`tests/`](../tests) (mục 6) |
 | Đo tổng thời gian và theo phạm vi | Mỗi lượt ghi `init_s` (cấp phát, sinh dữ liệu), `compute_s` (gọi thuật toán, gồm tạo nhóm luồng), `io_s`, `total_s`; kiểm chứng kết quả và ghi CSV nằm ngoài vùng đo | [`include/bench_time.hpp`](../include/bench_time.hpp), [`docs/benchmark.md`](benchmark.md); ảnh tách thời gian: [`dot_stacked.png`](../results/dot/dot_stacked.png), [`loop_order_stacked.png`](../results/matmul_seq/loop_order_stacked.png), [`matmul_omp_stacked_2048.png`](../results/matmul_omp/matmul_omp_stacked_2048.png) |
 | Phân tích speedup và efficiency theo phương án cài đặt | seq/omp; `ijk`/`ikj`/chia khối; SIMD bật/tắt; block 16–128; `rows`/`tiles`; đo một lần mỗi tiến trình hoặc gọi lặp trong một tiến trình | `*_scaling.csv`, `*_speedup.csv` và mục đánh giá trong từng README kết quả |

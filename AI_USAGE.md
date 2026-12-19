@@ -265,3 +265,9 @@
 - Phần AI làm: xóa `results/m09`, `results/verification`, `configs/matmul_omp_small.json` (dữ liệu chạy thử đã được bộ đo chính thức thay thế), `scripts/run_matmul_benchmarks.py` (runner cũ, bộ đo chính thức dùng `run_benchmarks.py`) và `data/mau`; chuyển 3 test đang đọc dữ liệu chạy thử sang dữ liệu chính thức; viết `data/README.md` mô tả bộ sinh dữ liệu và dữ liệu mẫu nhỏ; viết lại `README.md`, `CONTRIBUTIONS.md`, `results/README.md`; bỏ các câu nhắc tới thư mục đã xóa trong `docs/benchmark.md`, `results/dot/README.md`, `results/matmul_omp/README.md`; thêm `.pytest_cache/` vào `.gitignore`.
 - Kiểm chứng: ví dụ giá trị trong `data/README.md` lấy từ chương trình chạy thật với `generate_vector(3, 42)`; số commit trong CONTRIBUTIONS.md đếm bằng `git log --no-merges`; build lại từ đầu vào `build/release`, CTest 18/18, `python -m pytest tests` đạt 35 test (có 2 test CLI vector); `git grep` không còn tham chiếu tới tệp đã xóa ngoài nhật ký này và các tệp môi trường; mọi liên kết tương đối trong README.md, CONTRIBUTIONS.md, data/README.md, results/README.md trỏ tới tệp có thật.
 - Hạn chế: tài liệu tham khảo cho PCAM, Freivalds, Cannon và giấy phép thư viện ghi theo hiểu biết chung, chưa đối chiếu lại với bản gốc; báo cáo PDF/Word và slide chưa có trong kho.
+
+## 19/12/2026 — Minh, bỏ tài liệu Cannon
+
+- Công cụ: Claude Code. Yêu cầu: bỏ phần Cannon khỏi project vì nhóm không cài đặt thuật toán này, chuẩn bị đổi tên repo thành `Parallel-Blocked-Matmul-OpenMP`.
+- Phần AI làm: xóa `docs/cannon.md`; bỏ liên kết và tài liệu tham khảo Cannon trong `README.md`, `CONTRIBUTIONS.md`, `docs/report.md`. Các mục cũ trong nhật ký này được giữ nguyên.
+- Kiểm chứng: `git grep -i cannon` không còn kết quả ngoài nhật ký này và các tệp môi trường đo (chứa đường dẫn thư mục máy).

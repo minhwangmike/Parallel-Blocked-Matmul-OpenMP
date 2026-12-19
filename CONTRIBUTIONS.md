@@ -25,8 +25,7 @@ Mỗi người commit bằng tài khoản GitHub riêng; danh sách đầy đủ
   cùng kiểm thử [`tests/test_scaling.py`](tests/test_scaling.py).
 - Bộ đo chính thức, phân tích và đánh giá
   [`results/matmul_omp`](results/matmul_omp/README.md); PCAM phần ma trận song song.
-- Báo cáo tổng hợp [`docs/report.md`](docs/report.md), tài liệu Cannon
-  [`docs/cannon.md`](docs/cannon.md), rà soát và sửa lỗi tích hợp.
+- Báo cáo tổng hợp [`docs/report.md`](docs/report.md), rà soát và sửa lỗi tích hợp.
 
 ## Hoàng Anh: nhân ma trận tuần tự
 
