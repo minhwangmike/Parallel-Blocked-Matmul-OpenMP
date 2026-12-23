@@ -271,3 +271,25 @@
 - Công cụ: Claude Code. Yêu cầu: bỏ phần Cannon khỏi project vì nhóm không cài đặt thuật toán này, chuẩn bị đổi tên repo thành `Parallel-Blocked-Matmul-OpenMP`.
 - Phần AI làm: xóa `docs/cannon.md`; bỏ liên kết và tài liệu tham khảo Cannon trong `README.md`, `CONTRIBUTIONS.md`, `docs/report.md`. Các mục cũ trong nhật ký này được giữ nguyên.
 - Kiểm chứng: `git grep -i cannon` không còn kết quả ngoài nhật ký này và các tệp môi trường đo (chứa đường dẫn thư mục máy).
+
+## 20/12/2026 — Minh, soạn slide thuyết trình
+
+- Công cụ: Claude Code, dùng trong hai ngày 19–20/12. Yêu cầu: viết LaTeX Beamer cho mục 5 (nhân ma trận song song) và mục 6 (phương pháp, môi trường đo), làm gọn theo cách trình bày ít chữ của một bộ slide tham khảo; viết lại mục 7 (kết quả) cho ngắn và khớp với mục 6; sửa các slide 7.5–7.7 bị tràn khung.
+- Phần AI viết: nội dung chữ, bảng và hình TikZ của mục 5 và 6; bản viết lại của mục 7 từ bản nháp có sẵn của nhóm, giữ nguyên các ảnh biểu đồ. Trong các ngày 20–21/12, AI còn giải thích nội dung slide và gợi ý câu trả lời để Minh chuẩn bị thuyết trình.
+- Kiểm chứng: số liệu lấy từ `docs/report.md`, `docs/pcam.md`, `docs/benchmark.md`, các README và CSV trong `results/`; kiểm tra ngoặc và các cặp `\begin`/`\end` bằng script.
+- Hạn chế: AI không biên dịch được LaTeX trên máy này, nhóm tự biên dịch và chỉnh bố cục. Slide "Kiểm tra kết quả đúng" ghi sai lệch lớn nhất khoảng 3·10⁻¹² mà không nói rõ con số này chỉ áp dụng cho ma trận; cần sửa trước khi nộp.
+
+## 21/12/2026 — Minh, viết báo cáo cuối kỳ
+
+- Công cụ: Claude Code. Yêu cầu: viết báo cáo LaTeX theo một mẫu báo cáo có sẵn và theo yêu cầu trong tệp chủ đề nhóm; sau đó sắp xếp lại thành 4 chương (cơ sở lý thuyết, tích vô hướng, nhân ma trận, kết luận).
+- Phần AI viết: bản thảo đầy đủ của báo cáo gồm lời văn, bảng, hình TikZ, danh mục 14 tài liệu tham khảo, và phần sắp xếp lại chương. Mã nguồn, số đo và các ảnh biểu đồ lấy từ kho này, không tạo số liệu mới.
+- Kiểm chứng: đối chiếu các bảng với CSV trong `results/`, sửa 2 con số ghi lệch; kiểm tra ngoặc, nhãn, trích dẫn và tên ảnh bằng script.
+- Hạn chế: chưa biên dịch thử bằng LaTeX; báo cáo chưa có trong kho.
+
+## 23/12/2026 — Minh, rà soát và viết lại báo cáo
+
+- Công cụ: Claude Code. Yêu cầu: kiểm tra toàn bộ bản báo cáo nhóm đã chỉnh sửa và mở rộng, sửa lỗi, viết lại những chỗ chưa ổn cho dễ hiểu, tự nhiên và bớt giọng văn AI.
+- Phần AI viết: viết lại phần lớn lời văn từ Mở đầu đến Chương 4, giữ bố cục, các bảng số đo và đoạn mã; sửa một câu trong Lời cảm ơn và một dòng trong bảng phân công. Vẽ lại 3 hình về bộ nhớ đệm (`dot_cache_bandwidth.png`, `matmul_seq_cache_tiers.png`, `matmul_omp_cache_gflops.png`) từ CSV gốc bằng `scripts/plot_cache_figures.py` trong thư mục báo cáo, vì hình cũ có hai trục tung và ghi sai đơn vị.
+- Lỗi nội dung đã sửa: sai số 2,9·10⁻¹² chỉ đúng với ma trận, tích vô hướng tới 4,1·10⁻⁷; mức tăng tốc khoảng 35 lần của bản chia khối đã gồm SIMD, không cộng thêm 1,6–2,2 lần; ở 12 luồng và n ≥ 1024, `tiles` nhanh hơn `rows` 6–17% theo lượt nhanh nhất; bỏ kết luận về tranh chấp L1D khi tăng từ 12 lên 16 luồng vì số liệu chưa đủ; hai vectơ dùng hạt giống 42 và 43.
+- Kiểm chứng: đối chiếu số liệu trong bài với CSV, mã nguồn và các tệp `.environment.json`; xem báo cáo vector hóa của GCC 12.1 cho `ijk`, `ikj` và bản chia khối; truy vấn kích thước cache của máy đo song song từ hệ điều hành; kiểm tra cú pháp, nhãn, trích dẫn và ảnh bằng script. Không sửa số đo hay CSV trong kho.
+- Hạn chế: chưa biên dịch thử bằng LaTeX; các giải thích về cache, băng thông và xung nhịp chưa được đo bằng bộ đếm phần cứng; báo cáo và script vẽ 3 hình chưa có trong kho.
