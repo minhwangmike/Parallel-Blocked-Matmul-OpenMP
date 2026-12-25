@@ -272,6 +272,13 @@
 - Phần AI làm: xóa `docs/cannon.md`; bỏ liên kết và tài liệu tham khảo Cannon trong `README.md`, `CONTRIBUTIONS.md`, `docs/report.md`. Các mục cũ trong nhật ký này được giữ nguyên.
 - Kiểm chứng: `git grep -i cannon` không còn kết quả ngoài nhật ký này và các tệp môi trường đo (chứa đường dẫn thư mục máy).
 
+## 19/12/2026 — Giang, soạn slide thiết kế PCAM và tích vô hướng
+
+- Phần hỗ trợ: Giang sử dụng AI khi soạn phần 2 (thiết kế PCAM) và phần 3 (tích vô hướng) của bộ slide. Nội dung gồm cách chia việc theo dải hàng và theo khối, cách OpenMP gộp tổng riêng bằng `reduction`, phân tích hệ số tăng tốc, hiệu suất và thời gian khởi tạo.
+- Công cụ rà soát: OpenAI Codex. Yêu cầu: kiểm tra nội dung và số liệu trong `TTSS_Group30_Phan_2_3.pdf` với mã nguồn và kết quả thực nghiệm của nhóm.
+- Kiểm chứng: đối chiếu với `src/dot_product.cpp`, `src/matmul_omp.cpp` và `apps/dot_bench.cpp`. Tính lại trung vị từ CSV trong `results/dot/`, `results/dot_recheck/` và `results/matmul_omp/`. Với bộ đo chính ở N = 2²⁴, 4 luồng đạt hệ số tăng tốc 1,11 cho phần tính và 0,98 cho tổng thời gian.
+- Hạn chế: mỗi cấu hình có 5 lần đo. Trong phép đo gọi lặp với 4 luồng, sau khi giảm đồng bộ, trung vị thời gian tính giảm ở N = 2¹⁶ và 2²⁴ nhưng tăng ở N = 2²⁰. Kết quả chưa đủ để kết luận việc giảm đồng bộ luôn giúp chương trình chạy nhanh hơn.
+
 ## 20/12/2026 — Minh, soạn slide thuyết trình
 
 - Công cụ: Claude Code, dùng trong hai ngày 19–20/12. Yêu cầu: viết LaTeX Beamer cho mục 5 (nhân ma trận song song) và mục 6 (phương pháp, môi trường đo), làm gọn theo cách trình bày ít chữ của một bộ slide tham khảo; viết lại mục 7 (kết quả) cho ngắn và khớp với mục 6; sửa các slide 7.5–7.7 bị tràn khung.
