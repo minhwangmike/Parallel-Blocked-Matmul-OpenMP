@@ -13,9 +13,9 @@ vi (khởi tạo, tính toán, I/O) và phân tích speedup, efficiency trên s�
 
 | Phần | Máy đo | Kết quả |
 | --- | --- | --- |
-| Tích vô hướng | Intel Core i5-1235U | Gần như không tăng tốc: tốt nhất 1,11 lần ở `N = 2^24`. Phép tính bị giới hạn bởi băng thông bộ nhớ, và chi phí tạo nhóm luồng lấn át ở `N` nhỏ. |
-| Nhân ma trận tuần tự | Intel Core i9-13900H | Đổi `ijk` sang `ikj` nhanh hơn 23–29 lần ở `n = 2048`; chia khối `B = 64` nhanh thêm 1,49 lần; SIMD nhanh thêm 1,6–2,2 lần. |
-| Nhân ma trận song song | Intel Core i7-1260P | 16 luồng nhanh hơn 4,9–6,4 lần ở `n ≥ 1024`. `rows` và `tiles` nhanh như nhau; `tiles` chỉ thắng khi số dải hàng ít hơn số luồng. Lõi E chậm hơn lõi P khoảng 1,65 lần nên giới hạn speedup. |
+| Tích vô hướng | Intel Core i5-1235U | Gần như không tăng tốc: tốt nhất 1,11 lần ở `N = 2^24`. Nguyên nhân nhiều khả năng là băng thông bộ nhớ; ở `N` nhỏ, chi phí OpenMP lớn hơn phần tính nên bản song song chậm hơn. |
+| Nhân ma trận tuần tự | Intel Core i9-13900H | Đổi `ijk` sang `ikj` nhanh hơn 23–29 lần ở `n = 2048`; chia khối `B = 64` nhanh hơn `ikj` 1,49 lần, tổng cộng khoảng 35 lần so với `ijk`. Bản chia khối bật SIMD nhanh hơn bản tắt SIMD 1,6–2,2 lần; mức 35 lần đã gồm phần vector hóa do compiler tự sinh. |
+| Nhân ma trận song song | Intel Core i7-1260P | 16 luồng nhanh hơn 4,9–6,4 lần ở `n ≥ 1024`. `rows` và `tiles` gần ngang nhau ở phần lớn mức luồng; `tiles` nhanh hơn 6–17% ở 12 luồng (theo lượt nhanh nhất) và khi số dải hàng ít hơn số luồng. Lõi E chậm hơn lõi P khoảng 1,65 lần, kéo speedup xuống khi chia việc tĩnh. |
 
 Phân tích đầy đủ, môi trường đo và đối chiếu từng yêu cầu của đề nằm trong
 [báo cáo tổng hợp](docs/report.md).
@@ -76,16 +76,20 @@ Phân tích đầy đủ, môi trường đo và đối chiếu từng yêu cầ
 
 - Compiler C++17 hỗ trợ OpenMP (đã dùng GCC 12.1, 15.2 và 16.2).
 - CMake 3.16 trở lên và Ninja.
-- Python 3.9 trở lên, cài thư viện bằng `python -m pip install -r requirements.txt`.
+- Python 3.9 trở lên với matplotlib (`requirements.txt`) và pytest.
 
 Trên Windows nên dùng MinGW-w64 với Ninja để tránh lỗi MinGW Makefiles với đường dẫn
-có dấu. Riêng MinGW-w64 GCC 12.1: đặt `libgomp-1.dll` của MSYS2 cạnh các tệp `.exe`
+có dấu. Riêng MinGW-w64 GCC 12.1: đặt `libgomp-1.dll` của MSYS2 (gói
+`mingw-w64-x86_64-libgomp`, nhóm dùng bản 16.2.0-7) cạnh các tệp `.exe`
 trong thư mục build, vì runtime đi kèm compiler này làm các test OpenMP dừng với mã
 `0xc0000374`.
 
 ## Build và kiểm thử
 
 ```powershell
+git clone https://github.com/minhwangmike/Parallel-Blocked-Matmul-OpenMP.git
+cd Parallel-Blocked-Matmul-OpenMP
+python -m pip install -r requirements.txt pytest
 cmake -S . -B build/release -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build/release --parallel 4
 ctest --test-dir build/release --output-on-failure
@@ -144,6 +148,7 @@ qua compiler hoặc trình quản lý gói:
 | OpenMP runtime `libgomp` (GCC) | Chạy song song | GPLv3 kèm GCC Runtime Library Exception |
 | Thư viện chuẩn C++ (`<random>`, `<chrono>`, ...) | Sinh dữ liệu, đo thời gian | GPLv3 kèm GCC Runtime Library Exception |
 | matplotlib | Vẽ biểu đồ | Matplotlib License (dựa trên PSF, kiểu BSD) |
+| pytest | Chạy kiểm thử Python | MIT |
 | CMake, Ninja | Build | BSD-3-Clause; Apache 2.0 |
 
 Các thuật toán và phương pháp lấy từ tài liệu học thuật, do nhóm tự cài đặt hoặc
@@ -160,10 +165,11 @@ trình bày lại:
 | Thành viên | Phụ trách |
 | --- | --- |
 | Nguyễn Đạt Minh | Nhân ma trận song song OpenMP, công cụ speedup, báo cáo tổng hợp |
-| Hoàng Anh | Nhân ma trận tuần tự, SIMD |
-| Giang | Tích vô hướng, hạ tầng đo, build CMake |
+| Trần Đoàn Hoàng Anh | Nhân ma trận tuần tự, SIMD |
+| Lê Hương Giang | Tích vô hướng, hạ tầng đo, build CMake |
 
-Chi tiết đóng góp và commit của từng người: [CONTRIBUTIONS.md](CONTRIBUTIONS.md).
+Chi tiết đóng góp và commit của từng người: [CONTRIBUTIONS.md](CONTRIBUTIONS.md). Slide và
+báo cáo cuối kỳ được soạn bằng LaTeX, lưu ngoài kho này.
 
 Cả nhóm làm trực tiếp trên `main` với `git config pull.rebase true` để lịch sử không
 có commit gộp thừa. Pull trước khi bắt đầu, commit sớm rồi đồng bộ ngay; không force
